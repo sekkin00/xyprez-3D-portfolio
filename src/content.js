@@ -30,7 +30,11 @@ export const labels = {
 }
 
 export const about = {
-  bio: 'I’m a student at Your School. This is a space for a short introduction about what I’m learning and what I like to build.',
+  bio: [
+    'Hello, I’m Your Name. This sample introduction leaves room for a few lines about Your Course at Your School and the kinds of projects you enjoy making.',
+    'Use this paragraph to tell the story behind a project. What was the first sketch like? Pick one decision, describe the options you tried, and explain what changed when someone used the first version.',
+    'Finish with something you’d like to explore next. This could be a question from Your Class, a new tool on your list, or an idea for a collaboration.',
+  ],
   facts: [
     { label: 'Based in', value: 'Your City' },
     { label: 'Studying', value: 'Your Course' },
@@ -39,33 +43,59 @@ export const about = {
 }
 
 const images = {
-  day: { src: 'day.svg', alt: 'Illustrated green hills beside a lake in daylight' },
+  day: {
+    src: 'day.svg',
+    alt: 'Illustrated green hills beside a lake in daylight',
+  },
   sunset: { src: 'sunset.svg', alt: 'A coral sunset over the sea' },
   night: { src: 'night.svg', alt: 'A crescent moon above blue mountains' },
+  dawn: { src: 'dawn.svg', alt: 'Sunrise over a misty valley with two hot air balloons' },
+  coast: { src: 'coast.svg', alt: 'A red and cream lighthouse on a grassy headland' },
 }
 
 export const projects = [
   {
     title: 'Project One',
-    summary: 'A sample gallery of illustrated landscapes, from morning light to sunset.',
+    summary: `Project One is a sample gallery of five illustrated landscapes. Follow the light from sunrise in a quiet valley to the last sliver of moon above the mountains.
+
+The idea behind this fictional project is to show a whole day in a few simple shapes. Each scene starts with a different silhouette, such as the curve of a hill or the roof of a lighthouse. Small details give the eye a place to rest. Look for a reflection on the water or a balloon drifting above the trees.
+
+The sample gallery keeps the illustrations in the same frame so it’s easy to compare them. Try moving from one scene to the next and watching how the sky changes the colors of the land below.`,
     tech: ['HTML', 'CSS', 'JavaScript'],
     screenshot: { src: 'project-one.svg', alt: 'Sample landscape gallery' },
-    images: [images.day, images.sunset, images.night],
+    images: [images.dawn, images.day, images.coast, images.sunset, images.night],
     repository: 'https://example.com/project-one',
   },
   {
     title: 'Project Two',
-    summary: 'A sample color palette picker inspired by the changing colors of the sky.',
+    summary: `Project Two is a fictional color picker that turns a landscape into a small set of swatches. Each sample starts with a sky, a horizon and a foreground.
+
+Imagine choosing a night scene for the cover of a travel journal. The mountains supply a deep blue for the title, the sky offers a softer shade for the page, and the moon adds a touch of cream for small details. A second version might use the warm tones of the same coast at sunset.
+
+The previews pair an example palette with the illustrations that inspired it. Compare the lightest and darkest areas of each picture, then look for one accent color that could carry through to the next page of the journal.`,
     tech: ['JavaScript', 'SVG'],
     screenshot: { src: 'project-two.svg', alt: 'Sample color palette picker' },
-    images: [images.night, images.sunset, images.day],
+    images: [
+      { src: 'project-two.svg', alt: 'Sample palette with five swatches and a shade slider' },
+      images.night, images.sunset, images.coast, images.day, images.dawn,
+    ],
     repository: 'https://example.com/project-two',
   },
 ]
 
 export const skills = [
-  { title: 'Technical', items: ['HTML', 'CSS', 'JavaScript', 'Three.js', 'Blender'] },
-  { title: 'Other', items: ['Communication', 'Teamwork', 'Problem solving'] },
+  {
+    title: 'Sample web skills',
+    items: ['HTML', 'CSS', 'JavaScript', 'Three.js', 'Responsive layouts'],
+  },
+  {
+    title: 'Sample design tools',
+    items: ['Blender', 'Figma', 'Inkscape', 'Krita', 'Pen and paper'],
+  },
+  {
+    title: 'Sample teamwork skills',
+    items: ['Communication', 'Problem solving', 'Peer review', 'Presentations', 'Planning'],
+  },
 ]
 
 export const certifications = [
@@ -74,7 +104,7 @@ export const certifications = [
     items: [
       {
         id: 'certificate-one',
-        title: 'Sample Certificate One',
+        title: 'Sample Certificate in Responsive Web Design and Accessible User Interfaces',
         issuer: 'Example Academy',
         date: 'Month YYYY',
         type: 'certification',
@@ -83,7 +113,7 @@ export const certifications = [
       },
       {
         id: 'certificate-two',
-        title: 'Sample Certificate Two',
+        title: 'Sample Coding Basics',
         issuer: 'Example Institute',
         date: 'Month YYYY',
         type: 'certification',
@@ -92,7 +122,7 @@ export const certifications = [
       },
       {
         id: 'certificate-three',
-        title: 'Sample Certificate Three',
+        title: 'Sample Introduction to Keyboard Navigation and Screen Reader Testing',
         issuer: 'Example School',
         date: 'Month YYYY',
         type: 'certification',
@@ -101,7 +131,7 @@ export const certifications = [
       },
       {
         id: 'certificate-four',
-        title: 'Sample Certificate Four',
+        title: 'Sample 3D Modeling',
         issuer: 'Example College',
         date: 'Month YYYY',
         type: 'certification',
@@ -115,7 +145,7 @@ export const certifications = [
     items: [
       {
         id: 'training-one',
-        title: 'Sample Training',
+        title: 'Sample Web Workshop',
         issuer: 'Example Training Center',
         date: 'Month YYYY',
         type: 'training',
@@ -124,7 +154,7 @@ export const certifications = [
       },
       {
         id: 'training-two',
-        title: 'Sample Training Two',
+        title: 'Sample Workshop on Lighting and Interaction for Three-Dimensional Scenes',
         issuer: 'Example Studio',
         date: 'Month YYYY',
         type: 'training',
@@ -133,7 +163,7 @@ export const certifications = [
       },
       {
         id: 'training-three',
-        title: 'Sample Training Three',
+        title: 'Sample Layout Testing',
         issuer: 'Example Lab',
         date: 'Month YYYY',
         type: 'training',
@@ -147,7 +177,7 @@ export const certifications = [
     items: [
       {
         id: 'seminar-one',
-        title: 'Sample Seminar',
+        title: 'Sample Seminar on Presenting a Student Portfolio to a Design Team',
         issuer: 'Example University',
         date: 'Month YYYY',
         type: 'seminar',
@@ -156,7 +186,7 @@ export const certifications = [
       },
       {
         id: 'seminar-two',
-        title: 'Sample Seminar Two',
+        title: 'Sample Color Theory',
         issuer: 'Example Campus',
         date: 'Month YYYY',
         type: 'seminar',

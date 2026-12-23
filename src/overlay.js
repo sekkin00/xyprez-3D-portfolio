@@ -1,4 +1,5 @@
 import { about, certificationItems, certifications, contact, labels, projects, site, skills } from './content.js'
+import { icon } from './icons.js'
 
 function element(tag, className, text) {
   const node = document.createElement(tag)
@@ -12,6 +13,7 @@ function link(label, url) {
   anchor.href = url
   anchor.target = '_blank'
   anchor.rel = 'noopener noreferrer'
+  anchor.append(icon('external'))
   return anchor
 }
 
@@ -25,9 +27,11 @@ function aboutView() {
   const section = element('section', 'about')
   const facts = element('dl', 'facts')
   for (const fact of about.facts) {
-    facts.append(element('dt', '', fact.label), element('dd', '', fact.value))
+    const pair = element('div')
+    pair.append(element('dt', '', fact.label), element('dd', '', fact.value))
+    facts.append(pair)
   }
-  section.append(element('h3', '', site.name), element('p', '', about.bio), facts)
+  section.append(element('h3', '', site.name), ...about.bio.map(text => element('p', '', text)), facts)
   return section
 }
 
@@ -47,19 +51,42 @@ function gallery(images) {
   for (const image of images) strip.append(previewImage(image))
   frame.append(strip)
 
-  if (images.length > 1) {
-    for (const direction of ['previous', 'next']) {
-      const button = element('button', 'round-button ' + direction)
-      button.setAttribute('aria-label', labels[direction])
-      button.addEventListener('click', () => {
-        const current = Math.round(strip.scrollLeft / strip.clientWidth)
-        const step = direction === 'next' ? 1 : -1
-        const index = (current + step + images.length) % images.length
-        strip.scrollTo({ left: index * strip.clientWidth })
-      })
-      frame.append(button)
-    }
+  if (images.length < 2) return frame
+
+  const controls = element('div', 'gallery-controls')
+  const dots = element('div', 'dots')
+  const current = () => Math.round(strip.scrollLeft / strip.clientWidth)
+  function goTo(index) {
+    const next = (index + images.length) % images.length
+    strip.scrollTo({ left: next * strip.clientWidth })
   }
+
+  function arrow(direction, step) {
+    const button = element('button', 'round-button ' + direction)
+    button.setAttribute('aria-label', labels[direction])
+    button.addEventListener('click', () => goTo(current() + step))
+    return button
+  }
+  images.forEach((image, index) => {
+    const dot = element('button')
+    dot.setAttribute('aria-label', `${index + 1} — ${image.alt}`)
+    dot.setAttribute('aria-current', String(index === 0))
+    dot.addEventListener('click', () => goTo(index))
+    dots.append(dot)
+  })
+  controls.append(arrow('previous', -1), dots, arrow('next', 1))
+  frame.append(controls)
+
+  // Follow swipes too, so the indicator always matches the visible image.
+  strip.addEventListener('scroll', () => {
+    const index = current()
+    Array.from(dots.children).forEach((dot, i) => dot.setAttribute('aria-current', String(i === index)))
+  })
+  frame.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    goTo(current() + (event.key === 'ArrowLeft' ? -1 : 1))
+  })
   return frame
 }
 
@@ -71,7 +98,12 @@ function projectCard(project, showDetails) {
   } else {
     card.append(gallery(project.images))
   }
-  card.append(element('p', '', project.summary), tags(project.tech))
+  const paragraphs = project.summary.split('\n\n')
+  const copy = element('div', 'summary')
+  for (const text of showDetails ? paragraphs.slice(0, 1) : paragraphs) {
+    copy.append(element('p', '', text))
+  }
+  card.append(copy, tags(project.tech))
   const actions = element('div', 'actions')
   if (showDetails) {
     const button = element('button', '', labels.details)
@@ -87,8 +119,9 @@ function projectCard(project, showDetails) {
 function certificationView(item) {
   const section = element('section', 'certification')
   const meta = element('div', 'credential-meta')
-  meta.append(tags([item.type]), element('span', '', item.issuer), element('span', 'date', item.date))
-  section.append(previewImage(item.image), meta, element('p', '', item.description))
+  meta.append(tags([item.type]), element('h3', '', item.issuer), element('span', 'date', item.date),
+    element('p', '', item.description))
+  section.append(previewImage(item.image), meta)
   return section
 }
 
@@ -96,7 +129,7 @@ function credentials(items) {
   const list = element('ul', 'credentials')
   for (const item of items) {
     const row = element('li')
-    row.append(element('strong', '', item.title), element('span', '', item.issuer),
+    row.append(previewImage(item.image), element('strong', '', item.title), element('span', '', item.issuer),
       element('span', 'date', item.date))
     list.append(row)
   }
@@ -115,9 +148,13 @@ function groups(data, renderList) {
 
 function contactView() {
   const section = element('section', 'contact')
-  const links = element('div', 'actions')
-  for (const profile of Object.values(contact.links)) links.append(link(profile.label, profile.url))
-  section.append(element('p', '', contact.message), link(contact.email, 'mailto:' + contact.email), links)
+  section.append(element('p', '', contact.message))
+  const email = { label: contact.email, url: 'mailto:' + contact.email }
+  for (const [name, profile] of Object.entries({ email, ...contact.links })) {
+    const row = link(profile.label, profile.url)
+    row.prepend(icon(name))
+    section.append(row)
+  }
   return section
 }
 
@@ -126,6 +163,8 @@ export function createOverlay(onOpen) {
   const title = dialog.querySelector('h2')
   const body = dialog.querySelector('.overlay-body')
   const close = dialog.querySelector('.close')
+  const badge = element('span', 'badge')
+  title.before(badge)
   close.setAttribute('aria-label', labels.close)
 
   // Include long text-only views in the Tab order for keyboard scrolling.
@@ -152,6 +191,8 @@ export function createOverlay(onOpen) {
 
   function open(type, index = 0) {
     dialog.dataset.view = type
+    const symbol = { contact: 'email', certifications: 'certification' }[type] ?? type
+    badge.replaceChildren(icon(symbol))
     if (type === 'project') title.textContent = projects[index].title
     else if (type === 'certification') title.textContent = certificationItems[index].title
     else title.textContent = labels[type]
