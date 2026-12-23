@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { createControls } from './controls.js'
 
 function addLights(scene) {
   const sky = new THREE.HemisphereLight(0xfffafa, 0xffe7de, 2)
@@ -24,13 +25,12 @@ export async function createScene(canvas) {
   const scene = new THREE.Scene()
   addLights(scene)
   const skyColor = getComputedStyle(canvas).getPropertyValue('--sky').trim()
-  scene.fog = new THREE.Fog(skyColor, 38, 43)
+  scene.fog = new THREE.Fog(skyColor)
 
   // Frame the 12-unit island and sign from the open corner of the room.
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 100)
   const target = new THREE.Vector3(-0.25, 6.75, 0.25)
   camera.position.set(-21.35, 21.65, -20.85)
-  camera.lookAt(target)
 
   const { scene: room } = await new GLTFLoader().loadAsync(
     `${import.meta.env.BASE_URL}models/room.glb`,
@@ -46,6 +46,18 @@ export async function createScene(canvas) {
     }
   })
   scene.add(room)
+  const controls = createControls(camera, canvas, target)
+
+  // Only the camera moves, so the light's shadow map stays valid.
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+
+  function render() {
+    // Keep the haze behind the room at every zoom level.
+    scene.fog.near = controls.getDistance() + 4.65
+    scene.fog.far = scene.fog.near + 5
+    renderer.render(scene, camera)
+  }
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
@@ -55,9 +67,11 @@ export async function createScene(canvas) {
     // Keep the island in frame on narrow screens.
     camera.zoom = Math.min(1, camera.aspect / 1.16)
     camera.updateProjectionMatrix()
-    renderer.render(scene, camera)
+    render()
   }
 
   window.addEventListener('resize', resize)
   resize()
+  controls.addEventListener('change', render)
+  renderer.setAnimationLoop(() => controls.update())
 }
