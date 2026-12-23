@@ -2,26 +2,43 @@ import * as THREE from 'three'
 
 const settings = {
   direction: 1, // 1 travels right, -1 travels left.
-  // Times in seconds. Widths and heights are fractions of the view.
+  // World units, seconds and degrees. Flight points are [right, height, depth].
+  heading: 45, // Fixed bearing from the island toward the distant shore.
   birds: {
     enabled: true, count: [3, 5], interval: [20, 40], first: 2,
-    speed: 0.085, flap: [2, 3], size: 0.018, bob: 0.008,
-    height: 0.265, spacing: 0.034, spread: 0.04, flapAngle: 0.36,
-    color: 0x526e83, opacity: 0.66, distance: 17,
-  },
-  hills: {
-    enabled: true, count: 6, opacity: 0.58, parallax: 0.19,
-    seaHeight: 0.5, fadeInset: 2, base: -0.018,
-    // Far to near: horizontal center, width, height, distance past room, tint.
-    layers: [
-      [-0.41, 0.53, 0.115, 34, 0xbad6e6],
-      [0.41, 0.56, 0.095, 32, 0xb4d3e4],
-      [0.32, 0.33, 0.067, 26, 0x9fc6cf],
-      [-0.385, 0.32, 0.062, 24, 0x93bdc6],
-      [-0.265, 0.105, 0.034, 19, 0x80aeae],
-      [0.438, 0.168, 0.042, 18, 0x7aaca9],
+    duration: 14, flap: [2, 3], flapAngle: 0.55, bank: 0.18, bob: 0.2,
+    spacing: 0.021, spread: 0.54, color: 0x526e83, opacity: 0.76,
+    fade: 0.09, nearFade: [4, 9],
+    // Half wingspan and a smooth route. Smaller birds take the close pass.
+    routes: [
+      { size: 0.64, points: [[-58, 15, 35], [-28, 8.9, 22], [-6, 8.5, 20],
+        [14, 8.5, 21], [32, 10, 28], [57, 16, 40]] },
+      { size: 0.48, points: [[-48, 24, 68], [-26, 9, 40], [-5, 8.5, 21],
+        [16, 10, 13], [31, 14, 5], [49, 19, 2]] },
+      { size: 0.15, points: [[-31, 22, -10], [-13, 19, -17], [0, 18.2, -20],
+        [13, 18.6, -18], [30, 24, -11]] },
+      { size: 0.48, points: [[-44, 16, 2], [-18, 11, 12], [-3, 9, 20],
+        [17, 8, 33], [34, 12, 50], [51, 26, 69]] },
     ],
   },
+  hills: {
+    seaHeight: 0.5, fadeInset: 2, // Existing wind reference at the water's fog edge.
+    enabled: true, segments: 16, opacity: 0.62, farPlane: 230,
+    nearTint: 0x80b3b1, farTint: 0xbad8ea, fog: [40, 195],
+    // Angle, radius, half-width, depth radius, peak elevation, relief.
+    // The distant shore drops below the fogged edge of the finite sea.
+    layers: [
+      [-110, 138, 60, 24, -38, 20], [8, 132, 56, 19, -39, 19],
+      [88, 126, 59, 22, -34, 18], [-69, 121, 50, 18, -31, 18],
+      [46, 115, 50, 18, -29, 18], [-30, 108, 50, 17, -27, 17],
+      [111, 98, 41, 17, -20, 15], [-90, 91, 38, 14, -18, 14],
+      [22, 85, 34, 13, -21, 13], [-48, 79, 37, 14, -17, 14],
+      [64, 72, 32, 12, -14, 11], [-12, 64, 26, 11, -16, 11],
+      // Two smaller islands on the flanks.
+      [-31, 47, 9, 5, -10, 6], [34, 54, 11, 6, -13, 7],
+    ],
+  },
+  // Wind and leaf sizes are fractions of the view.
   wind: {
     enabled: true, count: [1, 3], interval: [8, 15], first: 4,
     duration: [3, 5], speed: 1, curl: 0.032, thickness: 0.0016,
@@ -63,39 +80,81 @@ function place(mesh, i, x, y, z, width, height, tilt = 0, spin = 0) {
   mesh.instanceMatrix.needsUpdate = true
 }
 
-function makeHills(parent) {
-  const { layers, count, opacity } = settings.hills
-  // Alpha falls to zero before the base can form a horizontal edge.
-  const ridge = new THREE.CatmullRomCurve3([
-    [-0.5, 0], [-0.36, 0.42], [-0.27, 0.48], [-0.09, 1],
-    [0.04, 0.76], [0.16, 0.51], [0.28, 0.56], [0.5, 0],
-  ].map(([x, y]) => new THREE.Vector3(x, y)))
-  const position = [], colors = [], indices = []
-  ridge.getPoints(44).forEach(({ x, y }, i) => {
-    position.push(x, 0, 0, x, y, 0)
-    colors.push(1, 1, 1, 0, 1, 1, 1, Math.min(1, y * 3))
-    const n = i * 2
-    if (i) indices.push(n - 2, n, n + 1, n - 2, n + 1, n - 1)
-  })
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
-  geometry.setIndex(indices)
-  const material = new THREE.MeshBasicMaterial({ ...flat, opacity, vertexColors: true })
-  const hills = batch(parent, 'Horizon', geometry, material, Math.min(count, layers.length), -6)
-  for (let i = 0; i < hills.count; i++) hills.setColorAt(i, new THREE.Color(layers[i][4]))
-  return hills
+// Rotate once from island coordinates to world coordinates.
+const upAxis = new THREE.Vector3(0, 1, 0)
+function worldPoint([right, height, depth]) {
+  return new THREE.Vector3(-right, height, depth)
+    .applyAxisAngle(upAxis, THREE.MathUtils.degToRad(settings.heading))
 }
 
-function makeBirds(parent) {
-  // Each wing pivots at the breast. A bent leading edge gives a gull silhouette.
-  const wing = new THREE.Shape()
-  wing.moveTo(0, -0.09)
-  wing.quadraticCurveTo(0.42, 0.31, 1, 0.08)
-  wing.quadraticCurveTo(0.44, 0.54, 0, 0.06)
-  const { color, opacity, count } = settings.birds
-  const material = new THREE.MeshBasicMaterial({ ...flat, color, opacity })
-  return batch(parent, 'Gulls', new THREE.ShapeGeometry(wing, 6), material, count[1] * 2, -4.5)
+function makeHills(scene) {
+  const { layers, segments, opacity, nearTint, farTint, fog } = settings.hills
+  const geometry = new THREE.SphereGeometry(1, segments, 10)
+  // Offset the summit and give the shoulders different slopes.
+  const points = geometry.attributes.position
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i)
+    const ridge = 1 - 0.16 * Math.sin(5 * x) ** 2 + 0.045 * Math.sin(5 * z)
+    points.setXYZ(i, x + 0.19 * y, y * ridge, z)
+  }
+  // Use a separate haze range so the water's short fog fade stays intact.
+  const material = new THREE.ShaderMaterial({
+    ...flat, side: THREE.FrontSide,
+    uniforms: {
+      nearTint: { value: new THREE.Color(nearTint) },
+      farTint: { value: new THREE.Color(farTint) },
+      fogRange: { value: new THREE.Vector2(...fog) },
+      opacity: { value: opacity },
+    },
+    vertexShader: `
+      varying vec3 world;
+      varying float height;
+      void main() {
+        world = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+        height = position.y;
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 world;
+      varying float height;
+      uniform vec3 nearTint, farTint;
+      uniform vec2 fogRange;
+      uniform float opacity;
+      void main() {
+        vec3 face = normalize(cross(dFdx(world), dFdy(world)));
+        float haze = smoothstep(fogRange.x, fogRange.y, distance(world, cameraPosition));
+        float shade = 0.92 + 0.12 * dot(face, vec3(-0.7, 0.7, 0.0));
+        vec3 tint = mix(nearTint * shade, farTint, haze);
+        float base = smoothstep(-0.36, 1.0, height);
+        gl_FragColor = vec4(tint, opacity * base * (1.0 - 0.65 * haze));
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+  const hills = batch(scene, 'Horizon', geometry, material, layers.length, -6)
+  layers.forEach(([bearing, radius, width, depth, peak, height], i) => {
+    const angle = THREE.MathUtils.degToRad(settings.heading - bearing)
+    pose.position.set(Math.sin(angle) * radius, peak - height, Math.cos(angle) * radius)
+    pose.rotation.set(0, angle + (i % 2) * Math.PI, 0)
+    pose.scale.set(width, height, depth)
+    pose.updateMatrix()
+    hills.setMatrixAt(i, pose.matrix)
+  })
+}
+
+function makeBirds(scene) {
+  // One swept quad per wing. The inner edge hinges along local +Z.
+  const wing = new THREE.BufferGeometry()
+  wing.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0, 0.28, 0, 0, -0.24, 0.92, 0, -0.69, 1, 0, -0.61,
+  ], 3))
+  wing.setIndex([0, 1, 2, 0, 2, 3])
+  const { color, count } = settings.birds
+  const material = new THREE.MeshBasicMaterial({ ...flat, color })
+  const wings = batch(scene, 'Gulls', wing, material, count[1] * 2, -4.5)
+  wings.visible = false
+  return wings
 }
 
 function makeLeaves(parent) {
@@ -176,32 +235,71 @@ export function createEnvironment(scene, camera, controls, requestRender) {
   const moving = new THREE.Object3D()
   backdrop.add(moving)
   scene.add(backdrop)
-  const horizon = hills.enabled && makeHills(backdrop)
-  const wings = birds.enabled && makeBirds(moving)
+  camera.far = hills.farPlane
+  camera.updateProjectionMatrix()
+  if (hills.enabled) makeHills(scene)
+  const wings = birds.enabled && makeBirds(scene)
   const debris = leaves.enabled && makeLeaves(moving)
   const ribbons = wind.enabled && makeWind(moving)
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   motion.addEventListener('change', requestRender)
   const forward = new THREE.Vector3()
-  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
-  const homePan = controls.target.dot(right)
   let time = 0, drift = 0
   let nextFlock = birds.first, flight = 0
   let nextGust = wind.first, gust = 0, gustEnd = 0
   const flock = [], paths = []
 
+  const routes = birds.routes.map(route => new THREE.CatmullRomCurve3(route.points.map(worldPoint)))
+  const point = new THREE.Vector3()
+  const heading = new THREE.Vector3()
+  let route = -1
+  let fade = 0
+  const lead = new THREE.Vector3()
+
   function launchBirds() {
+    route = (route + 1) % routes.length
     flight = time
     nextFlock = time + randFloat(...birds.interval)
     flock.length = 0
     const count = randInt(...birds.count)
     for (let i = 0; i < count; i++) {
       flock.push({
-        lag: i * birds.spacing + randFloat(0, 0.012), height: randFloat(-birds.spread, birds.spread),
-        rate: randFloat(...birds.flap), size: birds.size * randFloat(0.8, 1.12),
+        lag: i * birds.spacing + randFloat(0, 0.006),
+        height: randFloat(-birds.spread, birds.spread),
+        rate: randFloat(...birds.flap), size: birds.routes[route].size * randFloat(0.85, 1.1),
       })
     }
     wings.count = 2 * count
+  }
+
+  function fly() {
+    const progress = (time - flight) / birds.duration
+    if (route < 0 || progress >= 1) {
+      fade = 0
+      return
+    }
+    const path = routes[route]
+    fade = THREE.MathUtils.smoothstep(Math.min(progress, 1 - progress), 0, birds.fade)
+    flock.forEach((bird, i) => {
+      const t = Math.max(0, progress - bird.lag)
+      const along = direction > 0 ? t : 1 - t
+      path.getPointAt(along, point)
+      path.getTangentAt(along, heading).multiplyScalar(direction)
+      point.y += bird.height + birds.bob * Math.sin(time * 1.5 + i)
+      if (i === 0) lead.copy(point)
+      const flap = 0.16 + birds.flapAngle * Math.sin(time * bird.rate * 2 * Math.PI + i)
+      pose.position.copy(point)
+      pose.scale.setScalar(bird.size)
+      pose.lookAt(heading.add(point))
+      const bank = birds.bank * Math.sin(2 * Math.PI * along + i * 0.4)
+      pose.rotateZ(bank + flap)
+      pose.updateMatrix()
+      wings.setMatrixAt(2 * i, pose.matrix)
+      pose.rotateZ(Math.PI - 2 * flap)
+      pose.updateMatrix()
+      wings.setMatrixAt(2 * i + 1, pose.matrix)
+    })
+    wings.instanceMatrix.needsUpdate = true
   }
 
   function startGust() {
@@ -228,14 +326,22 @@ export function createEnvironment(scene, camera, controls, requestRender) {
   function tick(seconds) {
     const delta = seconds - time
     time = seconds
-    if (wings && time >= nextFlock) launchBirds()
+    if (wings) {
+      if (time >= nextFlock) launchBirds()
+      fly()
+    }
     if (ribbons && time >= nextGust) startGust()
     const strength = time < gustEnd ? Math.sin(Math.PI * (time - gust) / (gustEnd - gust)) : 0
     drift += delta * leaves.speed * (1 + strength * leaves.gustBoost)
   }
 
   function updateView() {
-    // Place the layers behind the island in camera space. They still use the depth buffer.
+    if (wings) {
+      wings.visible = !motion.matches && fade > 0
+      const near = THREE.MathUtils.smoothstep(camera.position.distanceTo(lead), ...birds.nearFade)
+      wings.material.opacity = birds.opacity * fade * near
+    }
+    // Wind and leaves retain their original camera-relative placement.
     backdrop.position.copy(camera.position)
     backdrop.quaternion.copy(camera.quaternion)
     const distance = controls.getDistance()
@@ -248,36 +354,8 @@ export function createEnvironment(scene, camera, controls, requestRender) {
     const up = Math.hypot(forward.x, forward.z)
     const sea = (hills.seaHeight - camera.position.y - forward.y * depth) / (up * depth * span)
     const skyline = THREE.MathUtils.clamp(sea, -0.52, 0.23)
-    if (horizon) {
-      const turn = -forward.dot(right)
-      const pan = controls.target.dot(right) - homePan
-      for (let i = 0; i < horizon.count; i++) {
-        const [center, width, height, offset] = hills.layers[i]
-        const z = distance + offset
-        const h = span * z
-        const x = center + turn * hills.parallax * offset / hills.layers[0][3]
-        const mirror = i % 2 ? Math.PI : 0
-        place(horizon, i, x * h * aspect - pan, (skyline + hills.base * unit) * h,
-          z, width * h * aspect, height * h * unit, 0, mirror)
-      }
-    }
-
     moving.visible = !motion.matches
     if (!moving.visible) return
-    if (wings) {
-      const progress = (time - flight) * birds.speed
-      wings.visible = flock.length > 0 && progress < 1.3
-      const z = distance + birds.distance
-      const h = span * z
-      if (wings.visible) flock.forEach((bird, i) => {
-        const x = direction * (progress - 0.55 - bird.lag) * h * aspect
-        const y = h * (Math.max(birds.height, skyline + 0.11) + bird.height + birds.bob * Math.sin(time * 1.5 + i))
-        const flap = 0.12 + birds.flapAngle * Math.sin(time * bird.rate * 2 * Math.PI + i)
-        const size = bird.size * h * unit
-        place(wings, 2 * i, x, y, z, size, size, flap)
-        place(wings, 2 * i + 1, x, y, z, size, size, -flap, Math.PI)
-      })
-    }
     if (ribbons) {
       ribbons.visible = time < gustEnd
       ribbons.material.uniforms.age.value = time - gust
