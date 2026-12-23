@@ -7,7 +7,7 @@ export const site = {
   previewImage: "images/portfolio-preview.jpg",
   previewAlt:
     "A sunny island with palm trees, an open bedroom, two monitors and a wooden pier.",
-  name: "Welcome to my 3D Portfolio!",
+  name: "Hello!",
   title: "3D Portfolio",
   roomDescription: "A cozy bedroom and a wooden sign on a small island.",
   loading: "Loading room",
@@ -43,7 +43,7 @@ export const labels = {
 
 export const about = {
   bio: [
-    "Hi, I'm Xyprez Lee!(Sekkin), a Computer Science student who likes making things that feel alive. I enjoy digital art, 3D modeling, and web development, and I'm interested in game development, where all of these come together.",
+    "I'm Xyprez Lee!(Sekkin), a Computer Science student who likes making things that feel alive. I enjoy digital art, 3D modeling, and web development, and I'm interested in game development, where all of these come together.",
     "What I like most is taking an idea and turning it into something people can explore. A flat page can share information, but a small world with its own colors, movement, and little details can make someone want to stay a while. I'm still learning, and each project is a chance to try something new and get a bit better.",
     "This little room is one of those experiments. Make yourself at home, click around, and see what you find. When you're done, the sign outside can point you to my projects or how to reach me.",
   ],
