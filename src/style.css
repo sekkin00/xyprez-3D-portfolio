@@ -1,0 +1,14 @@
+:root {
+  --sky: #d8edf2;
+}
+
+body {
+  margin: 0;
+  background: var(--sky);
+}
+
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+}
