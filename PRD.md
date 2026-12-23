@@ -64,7 +64,7 @@ Find objects in the loaded scene **by name, case-insensitive** (lowercase both s
 | `HS_github_logo` | GitHub | Opens GitHub profile URL in a new tab |
 | `HS_discord_logo` | Discord | Opens Discord profile/invite URL in a new tab |
 | `HS_sign_about_button` | About | Opens the same **About** overlay as the picture frame |
-| `HS_sign_projects_button` | Projects | Opens **Projects overview** overlay (both projects as cards) |
+| `HS_sign_projects_button` | Projects | Opens **Projects overview** overlay with all three cards. Project 3 (this website) is available only through this overview. |
 | `HS_sign_contact_button` | Contact | Opens **Contact** overlay |
 
 Notes:
@@ -121,8 +121,8 @@ One reusable overlay component. Content comes from `src/content.js`.
 
 **Overlay types and content**
 - **About:** short bio, photo (optional), a few quick facts.
-- **Project detail:** title, short summary, tech used (tags), screenshots or preview images (scrollable gallery), and a **Repository** link button.
-- **Projects overview:** list of both project cards. Each card has the title, summary, thumbnail, and repo link.
+- **Project detail:** All three projects share the title, summary, tech tags, scrollable gallery, **Repository** link and optional **Live demo** link. Closing any project uses the same dialog controls.
+- **Projects overview:** The sign, keyboard Projects link and WebGL fallback open the same three cards. Each has a thumbnail, title, short preview, tags, **View project** button and project links.
 - **Skills:** grouped list (Technical, Other) shown as tags or simple bars.
 - **Certifications:** list of items (title, issuer, date, optional image). Group as Certifications, Trainings, Seminars.
 - **Certification detail** shows a single entry's title, issuer, date, type, description and image. Reuse the same dialog, focus handling and close methods as the full list.
@@ -153,9 +153,11 @@ One reusable overlay component. Content comes from `src/content.js`.
 ---
 
 ## 9. Content (`src/content.js`)
-- Single file exporting objects for: site info, about, projects (2), skills, certifications, contact, resume path.
+- Single file exporting objects for: site info, about, projects (3), skills, certifications, contact, resume path.
 - **Use clearly fake placeholders** (e.g., "Your Name", "Project One", "https://example.com"). The site owner will fill in real info later.
 - Placeholder images can be simple solid-color or generated images. Never invent personal details.
+- Keep the projects in order. The right monitor opens Project 1 and the left opens Project 2. Project 3 is the portfolio itself and appears only in the overview. Its gallery uses WebP screenshots of the island, monitors and cork board.
+- Each project has a `repository` URL and an optional `demoUrl`. Leave `demoUrl` empty to hide **Live demo** in the overview and detail view.
 - Project `screenshot` and credential `image` each contain `src` (relative to `public/images/`) and `alt`. The separate project `images` array supplies the gallery.
 
 ---

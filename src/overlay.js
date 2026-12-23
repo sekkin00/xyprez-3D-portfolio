@@ -116,6 +116,7 @@ function projectCard(project, showDetails) {
     actions.append(button)
   }
   actions.append(link(labels.repository, project.repository))
+  if (project.demoUrl?.trim()) actions.append(link(labels.liveDemo, project.demoUrl))
   card.append(actions)
   return card
 }

@@ -26,6 +26,7 @@ export const labels = {
   contact: 'Contact',
   close: 'Close dialog',
   repository: 'Repository',
+  liveDemo: 'Live demo',
   details: 'View project',
   gallery: 'Project previews',
   previous: 'Previous preview',
@@ -46,6 +47,10 @@ export const about = {
 }
 
 const images = {
+  island: {
+    src: 'portfolio-island.webp', width: 2400, height: 1200,
+    alt: 'Open bedroom on a palm-lined island with a wooden sign and a pier',
+  },
   day: {
     src: 'day.svg',
     alt: 'Illustrated green hills beside a lake in daylight',
@@ -68,6 +73,7 @@ The sample gallery keeps the illustrations in the same frame so it’s easy to c
     screenshot: { src: 'project-one.svg', alt: 'Sample landscape gallery' },
     images: [images.dawn, images.day, images.coast, images.sunset, images.night],
     repository: 'https://example.com/project-one',
+    demoUrl: '',
   },
   {
     title: 'Project Two',
@@ -83,6 +89,30 @@ The previews pair an example palette with the illustrations that inspired it. Co
       images.night, images.sunset, images.coast, images.day, images.dawn,
     ],
     repository: 'https://example.com/project-two',
+    demoUrl: '',
+  },
+  {
+    title: '3D Portfolio Website',
+    summary: `Explore a tiny island with a bedroom built in Blender. In this interactive 3D portfolio, the desk monitors open projects and the papers on the cork board reveal certifications.
+
+Three.js brings the room into the browser. Click a hotspot and GSAP glides the camera closer before an overlay opens. Close it and the camera returns to where you left it. Outside, white lines drift across the water, birds fly past the palms, and distant hills fade into the haze.
+
+The site measures how long each frame takes and adjusts the rendering quality to keep movement smooth. On a phone, you can tap objects and pinch to zoom. Keyboard links reach every section, and a simple fallback page keeps the same content available when the browser cannot display the 3D room.`,
+    tech: ['Blender', 'Three.js', 'Vite', 'GSAP', 'JavaScript', 'GitHub Pages'],
+    screenshot: images.island,
+    images: [
+      images.island,
+      {
+        src: 'portfolio-desk.webp', width: 2400, height: 1200,
+        alt: 'Two desk monitors showing a color palette and a landscape gallery',
+      },
+      {
+        src: 'portfolio-board.webp', width: 2400, height: 1200,
+        alt: 'Seven colorful certification papers pinned to the cork board',
+      },
+    ],
+    repository: 'https://example.com',
+    demoUrl: '',
   },
 ]
 
