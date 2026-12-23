@@ -1,6 +1,10 @@
 export const resumePath = 'resume.pdf'
 
 export const site = {
+  pageTitle: 'Interactive 3D Portfolio',
+  description: 'Explore a cozy island room in 3D. Open the desk monitors to browse projects, read certifications on the cork board, and discover skills and contact links.',
+  previewImage: 'images/portfolio-preview.jpg',
+  previewAlt: 'A sunny island with palm trees, an open bedroom, two monitors and a wooden pier.',
   name: 'Your Name',
   title: '3D Portfolio',
   roomDescription: 'A cozy bedroom and a wooden sign on a small island.',

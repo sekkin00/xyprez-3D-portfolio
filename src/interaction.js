@@ -1,3 +1,4 @@
+import { assetUrl } from './assets.js'
 import { Box3, Box3Helper, Group, Raycaster, Vector2, Vector3 } from 'three'
 import { createHover } from './hover.js'
 import { createGlide } from './glide.js'
@@ -8,7 +9,7 @@ const touchThreshold = 10
 function followLink(hotspot) {
   const link = document.createElement('a')
   if (hotspot.action === 'download') {
-    link.href = import.meta.env.BASE_URL + hotspot.url
+    link.href = assetUrl(hotspot.url)
     link.download = hotspot.url
   } else {
     link.href = hotspot.url

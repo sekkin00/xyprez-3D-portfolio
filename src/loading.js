@@ -1,3 +1,4 @@
+import { assetUrl } from './assets.js'
 import { site } from './content.js'
 
 function setupHint() {
@@ -54,7 +55,7 @@ export async function loadRoom(canvas, fallback) {
       throw new Error('WebGL 2 unavailable')
     }
     // Let the model transfer overlap the Three.js download.
-    const modelURL = import.meta.env.BASE_URL + 'models/room.optimized.glb'
+    const modelURL = assetUrl('models/room.optimized.glb')
     const preload = document.createElement('link')
     preload.rel = 'preload'
     preload.as = 'fetch'

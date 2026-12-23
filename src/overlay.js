@@ -1,3 +1,4 @@
+import { assetUrl } from './assets.js'
 import { about, certificationItems, certifications, contact, labels, projects, site, skills } from './content.js'
 import { icon } from './icons.js'
 
@@ -41,7 +42,7 @@ function previewImage(image, width = 600, height = 300) {
   img.decoding = 'async'
   img.width = image.width ?? width
   img.height = image.height ?? height
-  img.src = `${import.meta.env.BASE_URL}images/${image.src}`
+  img.src = assetUrl(`images/${image.src}`)
   img.alt = image.alt
   return img
 }

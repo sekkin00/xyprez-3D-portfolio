@@ -1,14 +1,10 @@
+import { assetUrl } from './assets.js'
 import './style.css'
 import { setupSky } from './atmosphere.js'
 import { labels, resumePath, site } from './content.js'
 import { loadRoom } from './loading.js'
 
 setupSky()
-document.title = `${site.name} | ${site.title}`
-const description = document.createElement('meta')
-description.name = 'description'
-description.content = site.roomDescription
-document.head.append(description)
 const canvas = document.querySelector('canvas')
 canvas.setAttribute('aria-label', site.roomDescription)
 const sections = document.querySelector('#sections')
@@ -37,7 +33,7 @@ for (const type of ['about', 'projects', 'skills', 'certifications', 'contact', 
   link.className = 'external'
   link.textContent = labels[type]
   if (type === 'resume') {
-    link.href = import.meta.env.BASE_URL + resumePath
+    link.href = assetUrl(resumePath)
     link.download = resumePath
   } else {
     link.href = '#' + type

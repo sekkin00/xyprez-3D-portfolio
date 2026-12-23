@@ -1,3 +1,4 @@
+import { assetUrl } from './assets.js'
 import { Float32BufferAttribute, MathUtils, MeshBasicMaterial, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
 import { projects } from './content.js'
 
@@ -49,7 +50,7 @@ export async function setupScreens(targets) {
     if (!screen) return
     const image = projects[hotspot.projectIndex].screenshot
     try {
-      const map = await loader.loadAsync(`${import.meta.env.BASE_URL}images/${image.src}`)
+      const map = await loader.loadAsync(assetUrl(`images/${image.src}`))
       fitScreen(map, mapCorners(screen), orientation[hotspot.screen])
       screen.material = new MeshBasicMaterial({ map, toneMapped: false, fog: false })
     } catch (error) {
