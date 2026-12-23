@@ -1,16 +1,32 @@
-import { Color, Group } from 'three'
+import { Color, Group, MathUtils } from 'three'
 import { gsap } from 'gsap'
 
-const glow = new Color(0xffca79)
+export const hoverConfig = {
+  scale: 1.12,
+  scales: { sign: 1.06, monitor: 1.07, wall: 1.06, logo: 1.16, book: 1.16 },
+  reducedPop: 0.2, // Fraction of the normal pop, without a wiggle.
+  duration: 0.28, // Seconds to ease in or out.
+  cycle: 1.8, // Seconds per full sway.
+  angle: 2, // Degrees to either side.
+  sway: 0.018,
+  lift: 0.05,
+  wallClearance: 0.025, // Pull forward as the object grows.
+  glow: new Color(0xffca79),
+  glowStrength: 0.4,
+}
 
-function prepareHover(room, target) {
+function prepareHover(room, target, requestRender) {
   // Scale around the box center so a sign and its separate lettering move together.
   const pivot = new Group()
   target.box.getCenter(pivot.position)
   room.worldToLocal(pivot.position)
   room.add(pivot)
   for (const part of target.parts) pivot.attach(part)
-  const homeY = pivot.position.y
+  const home = pivot.position.clone()
+  const { hoverScale = hoverConfig.scale, wallAxis } = target.hotspot
+  // Rotate parallel to the wall so the corners stay clear.
+  const tiltAxis = wallAxis ?? 'z'
+  const swayAxis = tiltAxis === 'x' ? 'z' : 'x'
 
   // Share clones within this hotspot only. Other objects keep their materials.
   const clones = new Map()
@@ -25,13 +41,39 @@ function prepareHover(room, target) {
       : cloneMaterial(mesh.material)
   })
 
-  return function applyHover(amount, reduced) {
-    const pop = reduced ? 0 : amount
-    pivot.scale.setScalar(1 + 0.05 * pop)
-    pivot.position.y = homeY + 0.05 * pop
+  const state = { pop: 0, shake: 0, glow: 0 }
+  function draw() {
+    // Keep the same rhythm even if the pointer leaves and comes right back.
+    const wave = state.shake * Math.sin(2 * Math.PI * gsap.ticker.time / hoverConfig.cycle)
+    pivot.scale.setScalar(1 + (hoverScale - 1) * state.pop)
+    pivot.rotation[tiltAxis] = MathUtils.degToRad(hoverConfig.angle) * wave
+    pivot.position.copy(home)
+    pivot.position.y += hoverConfig.lift * state.pop
+    pivot.position[swayAxis] += hoverConfig.sway * wave
+    if (wallAxis) pivot.position[wallAxis] -= hoverConfig.wallClearance * state.pop
     for (const [original, clone] of clones) {
-      clone.emissive?.copy(original.emissive).lerp(glow, 0.4 * amount)
+      clone.emissive?.copy(original.emissive).lerp(hoverConfig.glow, hoverConfig.glowStrength * state.glow)
     }
+    requestRender()
+  }
+
+  return function animate(hovered, reduced) {
+    const wiggle = hovered && !reduced
+    const pop = reduced ? hoverConfig.reducedPop : 1
+    gsap.ticker.remove(draw)
+    gsap.to(state, {
+      pop: hovered ? pop : 0,
+      shake: wiggle ? 1 : 0,
+      glow: hovered ? 1 : 0,
+      duration: hoverConfig.duration,
+      ease: hovered ? 'power2.out' : 'sine.inOut',
+      overwrite: true,
+      onUpdate: draw,
+      onComplete() {
+        // Only a fully hovered, moving object needs continuous updates.
+        if (wiggle) gsap.ticker.add(draw)
+      },
+    })
   }
 }
 
@@ -39,33 +81,20 @@ export function createHover(canvas, room, targets, requestRender) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const effects = new Map()
   for (const target of targets) {
-    effects.set(target, { amount: 0, apply: prepareHover(room, target) })
+    effects.set(target, prepareHover(room, target, requestRender))
   }
 
-  let active = null
-  function animate(target, amount) {
-    const effect = effects.get(target)
-    gsap.to(effect, {
-      amount,
-      duration: motion.matches ? 0 : 0.22,
-      ease: 'power2.out',
-      overwrite: true,
-      onUpdate() {
-        effect.apply(effect.amount, motion.matches)
-        requestRender()
-      },
-    })
-  }
-
+  let activeEffect
   motion.addEventListener('change', () => {
-    if (active) animate(active, 1)
+    activeEffect?.(true, motion.matches)
   })
 
   return function setHover(target) {
-    if (active === target) return
-    if (active) animate(active, 0)
-    active = target
-    if (active) animate(active, 1)
-    canvas.style.cursor = active ? 'pointer' : ''
+    const nextEffect = effects.get(target)
+    if (activeEffect === nextEffect) return
+    activeEffect?.(false, motion.matches)
+    activeEffect = nextEffect
+    activeEffect?.(true, motion.matches)
+    canvas.style.cursor = activeEffect ? 'pointer' : ''
   }
 }
