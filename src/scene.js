@@ -8,6 +8,7 @@ import { setupScreens } from './screens.js'
 import { setupWater } from './water.js'
 import { atmosphere, createHazeCanvas } from './atmosphere.js'
 import { setupLighting } from './lighting.js'
+import { createEnvironment } from './environment.js'
 
 function addHaze(scene) {
   const { layers, opacity, driftSpeed, driftRange } = atmosphere
@@ -72,16 +73,21 @@ export async function createScene(canvas, onProgress) {
     }
   })
   scene.add(room)
-  const updateWater = setupWater(room, driftHaze)
   const targets = findHotspots(room)
   await setupScreens(targets)
   const controls = createControls(camera, canvas, target)
+  const environment = createEnvironment(scene, camera, controls, requestRender)
+  const updateWater = setupWater(room, time => {
+    driftHaze(time)
+    environment.tick(time)
+  })
 
   function render() {
     // Keep the haze behind the room at every zoom level.
     const distance = controls.getDistance()
     scene.fog.near = distance + atmosphere.fogStart
     scene.fog.far = distance + atmosphere.fogEnd
+    environment.updateView()
     renderer.render(scene, camera)
   }
 
