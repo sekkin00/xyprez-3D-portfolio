@@ -1,6 +1,7 @@
 import { FrontSide, MirroredRepeatWrapping, ShaderMaterial, UniformsLib, UniformsUtils } from 'three'
 
 const waterConfig = {
+  tint: 0x20aeaf,     // Turquoise under the white lines.
   scale: 10,          // Cells per half-width of the plane.
   thickness: 0.032,   // Fraction of a cell.
   driftSpeed: 0.055,  // Cells per second along X.
@@ -75,6 +76,8 @@ const fragmentShader = `
 // Three's fog changes color only. Fade alpha too so the sky shows through.
 function fadeIntoSky(layer, order) {
   layer.renderOrder = order
+  // Preserve the turquoise tint and the fog match across lighting presets.
+  layer.material.toneMapped = false
   layer.material.fog = true
   layer.material.transparent = true
   layer.material.depthWrite = false
@@ -117,7 +120,7 @@ export function setupWater(room, onTick) {
   shadow.castShadow = false
   const tint = shadow.material
   tint.metalness = 0
-  tint.color.set(0x339bb0)
+  tint.color.set(waterConfig.tint)
   tint.opacity = 0.82
 
   // Draw above the shadow, before the window glass. Opaque objects still occlude it.
@@ -131,6 +134,7 @@ export function setupWater(room, onTick) {
   water.material = new ShaderMaterial({
     vertexShader,
     fragmentShader,
+    toneMapped: false,
     transparent: true,
     depthWrite: false,
     fog: true,
