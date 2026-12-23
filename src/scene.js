@@ -7,13 +7,14 @@ import { findHotspots } from './hotspots.js'
 import { setupScreens } from './screens.js'
 import { setupWater } from './water.js'
 import { atmosphere, createHazeCanvas } from './atmosphere.js'
+import { setupLighting } from './lighting.js'
 
 function addHaze(scene) {
   const { layers, opacity, driftSpeed, driftRange } = atmosphere
   const map = new THREE.CanvasTexture(createHazeCanvas())
   map.colorSpace = THREE.SRGBColorSpace
   const material = new THREE.SpriteMaterial({
-    map, opacity, transparent: true, depthWrite: false, fog: false,
+    map, opacity, transparent: true, depthWrite: false, fog: false, toneMapped: false,
   })
   const sprites = layers.map(([x, y, z, width, height]) => {
     const sprite = new THREE.Sprite(material)
@@ -31,28 +32,9 @@ function addHaze(scene) {
   }
 }
 
-function addLights(scene) {
-  const sky = new THREE.HemisphereLight(0xfffafa, 0xffe7de, 2)
-  const sun = new THREE.DirectionalLight(0xfff1de, 1.8)
-  sun.position.set(-5, 16, -9)
-  sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, {
-    left: -10, right: 10, top: 14, bottom: -9, near: 0.5, far: 35,
-  })
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.bias = -0.0004
-  sun.shadow.normalBias = 0.03
-  sun.shadow.radius = 3
-  scene.add(sky, sun)
-}
-
 export async function createScene(canvas, onProgress) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
   const scene = new THREE.Scene()
-  addLights(scene)
   scene.fog = new THREE.Fog(atmosphere.horizon)
   const driftHaze = addHaze(scene)
 
@@ -95,10 +77,6 @@ export async function createScene(canvas, onProgress) {
   await setupScreens(targets)
   const controls = createControls(camera, canvas, target)
 
-  // Keep the room's baked-in-place shadows during small hover movements.
-  renderer.shadowMap.autoUpdate = false
-  renderer.shadowMap.needsUpdate = true
-
   function render() {
     // Keep the haze behind the room at every zoom level.
     const distance = controls.getDistance()
@@ -123,6 +101,7 @@ export async function createScene(canvas, onProgress) {
   function requestRender() {
     needsRender = true
   }
+  setupLighting(scene, renderer, requestRender)
 
   function startInteraction(actions) {
     updateHover = createInteraction({ canvas, camera, room, scene, controls, requestRender, targets }, actions)
