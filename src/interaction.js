@@ -132,7 +132,7 @@ export function createInteraction(context, { hideHint, openOverlay }) {
   canvas.addEventListener('pointerdown', event => {
     reset()
     // A second finger cancels the first tap when pinching or panning.
-    if (event.isPrimary && event.button === 0 && !blocked()) press = event
+    if (!event.defaultPrevented && event.isPrimary && event.button === 0 && !blocked()) press = event
   })
 
   canvas.addEventListener('pointermove', event => {

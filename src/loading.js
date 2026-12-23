@@ -27,28 +27,29 @@ function setupHint() {
   document.addEventListener('click', event => {
     if (!button.contains(event.target)) hideHint()
   })
-  help.hidden = false
-  showHint()
-  return hideHint
+  function revealHint() {
+    help.hidden = false
+    if (!document.querySelector('dialog').open) showHint()
+  }
+  return { hideHint, revealHint }
 }
 
-export async function loadRoom(canvas, fallback) {
+export async function loadRoom(canvas, fallback, openOverlay) {
   const screen = document.querySelector('#loading')
-  const progress = screen.querySelector('progress')
-  const percent = screen.querySelector('.percent')
-  const status = screen.querySelector('[role="status"]')
-  screen.querySelector('h1').textContent = site.name
-  status.textContent = site.loading
-  progress.setAttribute('aria-label', site.loading)
+  const plant = screen.querySelector('.loading-content')
+  screen.querySelector('[role="status"]').textContent = site.loading
+
+  function grow(fraction) {
+    plant.style.setProperty('--growth', fraction)
+  }
 
   function updateProgress({ loaded, total }) {
-    // Without a Content-Length header, leave the native bar indeterminate.
-    if (!total) return
-    progress.value = loaded / total
-    percent.textContent = Math.floor(progress.value * 100) + '%'
+    // Leave room for decoding, shader compilation and the first frames.
+    if (total) grow(0.1 + 0.7 * loaded / total)
   }
 
   try {
+    grow(0.1)
     // Paint the loading screen before asking the browser to start the GPU.
     await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
     if (!canvas.getContext('webgl2', { alpha: true, antialias: true })) {
@@ -65,14 +66,15 @@ export async function loadRoom(canvas, fallback) {
     // Start the minimum display time alongside the download.
     const minimumTime = new Promise(resolve => setTimeout(resolve, 650))
     const { createScene } = await import('./scene.js')
-    const { startInteraction } = await createScene(canvas, modelURL, updateProgress, fallback)
-    progress.value = 1
-    percent.textContent = '100%'
+    const { hideHint, revealHint } = setupHint()
+    const playIntro = await createScene(canvas, modelURL, updateProgress, fallback, { hideHint, openOverlay })
+    grow(1)
     await minimumTime
     screen.classList.add('leaving')
-    await Promise.allSettled(screen.getAnimations().map(animation => animation.finished))
-    screen.remove()
-    return { hideHint: setupHint(), startInteraction }
+    const fade = screen.getAnimations().map(animation => animation.finished)
+    Promise.allSettled(fade).then(() => screen.remove())
+    playIntro(revealHint)
+    return hideHint
   } catch (error) {
     console.warn('Room unavailable', error)
     screen.remove()

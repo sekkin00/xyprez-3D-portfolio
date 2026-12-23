@@ -60,7 +60,7 @@
   --contact-width: 31rem;
   --project-min: 19rem;
   --hint-width: 23rem;
-  --loader-width: 18rem;
+  --loader-width: 13rem;
   --safe-x: max(var(--edge), env(safe-area-inset-left), env(safe-area-inset-right));
   --safe-y: max(var(--edge), env(safe-area-inset-top), env(safe-area-inset-bottom));
   --panel-limit: min(90dvh, 100dvh - 2 * var(--edge));
@@ -70,8 +70,6 @@
   --corner: 0.875rem;
   --radius: 1.35rem;
   --panel-radius: clamp(1.5rem, 4vw, 2.125rem);
-  --pot: 0.4rem 0.4rem 1rem 1rem;
-  --leaf: 0.3rem 100%;
   --rule: 1px solid var(--track);
   --stroke: 2px;
   --glaze: inset 0 2px 2px #ffffffad, inset 0 -3px 4px #75402212;
@@ -212,8 +210,6 @@ body:not(.fallback) #sections a:focus {
   background: var(--sky);
   transition: opacity var(--reveal);
 }
-#loading.leaving { opacity: 0; }
-.loading-content { width: min(var(--loader-width), 80vw); text-align: center; }
 h1 {
   margin: var(--xl) 0 var(--xxl);
   font-size: var(--display);
@@ -221,62 +217,50 @@ h1 {
   line-height: var(--title-leading);
   letter-spacing: var(--tight);
 }
-.sprout {
-  position: relative;
-  margin: var(--button) auto 0;
-  width: var(--button);
-  height: 2rem;
-  background: var(--coral);
-  border-radius: var(--pot);
-  box-shadow: var(--clay);
+#loading.leaving { opacity: 0; pointer-events: none; }
+.loading-content {
+  --growth: 0;
+  width: min(var(--loader-width), 55vw, 66dvh);
 }
-.sprout::before, .sprout::after {
-  content: '';
+.loading-status {
   position: absolute;
-  bottom: 100%;
-  right: 50%;
-  width: 60%;
-  height: 68%;
-  border-radius: var(--leaf);
-  background: var(--sage);
-  box-shadow: var(--glaze);
-}
-.sprout::after {
-  left: 50%;
-  height: 98%;
-  transform: scaleX(-1);
-  background: var(--deep-sage);
-}
-progress {
-  display: block;
-  width: 100%;
-  height: var(--lg);
-  border: none;
-  border-radius: var(--pill);
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
   overflow: hidden;
-  accent-color: var(--deep-sage);
+  white-space: nowrap;
+}
+.plant { display: block; width: 100%; height: auto; stroke: none; }
+.shoot, .foliage { transform-origin: 100px 110px; }
+.growth-track {
+  width: 85%;
+  height: 0.3rem;
+  margin: var(--lg) auto 0;
+  border-radius: var(--pill);
   background: var(--track);
-  box-shadow: var(--inset);
+  overflow: hidden;
 }
-progress[value] { appearance: none; }
-progress::-webkit-progress-bar { background: transparent; }
-progress::-webkit-progress-value {
-  background: var(--deep-sage);
-  border-radius: var(--pill);
-  box-shadow: var(--glaze);
+.growth-track::after {
+  display: block;
+  content: '';
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sage);
+  transform-origin: left;
+  transform: scaleX(var(--growth));
 }
-progress::-moz-progress-bar {
-  background: var(--deep-sage);
-  border-radius: var(--pill);
-  box-shadow: var(--glaze);
+@media (prefers-reduced-motion: no-preference) {
+  #loading { transition: opacity 520ms ease-in-out; }
+  .shoot {
+    transform: scale(calc(0.4 + 0.6 * var(--growth)));
+    transition: transform 450ms var(--ease);
+  }
+  .foliage { animation: sway 1.45s ease-in-out infinite alternate; }
+  .growth-track::after { transition: transform 320ms var(--ease); }
 }
-.loading-caption {
-  display: flex;
-  justify-content: space-between;
-  margin: var(--md) 0;
-  font-size: var(--label);
-  font-weight: var(--bold);
-  color: var(--wood);
+@keyframes sway {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
 }
 
 /* Floating controls leave the canvas clickable. */

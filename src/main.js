@@ -54,10 +54,9 @@ function fallback(message) {
   hideHint?.()
 }
 
-loadRoom(canvas, fallback).then(result => {
+loadRoom(canvas, fallback, openOverlay).then(result => {
   if (!result) return
-  hideHint = result.hideHint
-  result.startInteraction({ hideHint, openOverlay })
+  hideHint = result
   // Warm the small overlay chunk before the first camera glide finishes.
   const warm = () => prepareOverlay().catch(() => { overlay = null })
   if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1500 })

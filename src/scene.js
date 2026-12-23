@@ -5,6 +5,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createControls } from './controls.js'
+import { prepareIntro } from './intro.js'
 import { setupScreens } from './screens.js'
 import { setupWater } from './water.js'
 import { atmosphere, createHazeCanvas } from './atmosphere.js'
@@ -43,7 +44,7 @@ function addHaze(scene) {
   }
 }
 
-export async function createScene(canvas, modelURL, onProgress, fallback) {
+export async function createScene(canvas, modelURL, onProgress, fallback, actions) {
   // Start the model before fetching the interaction and scenery modules.
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const [model, { createInteraction }, { findHotspots }, { createEnvironment }] = await Promise.all([
@@ -136,7 +137,6 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
     requestRender()
   }
 
-  let updateHover
   let needsRender = false
   function requestRender() {
     needsRender = true
@@ -147,14 +147,6 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
     haze.setCount(level.haze)
     resize()
   })
-
-  function startInteraction(actions) {
-    // The hover setup clones materials after the initial screen and glass swaps.
-    for (const item of resourcesOf(room)) originals.add(item)
-    updateHover = createInteraction({ canvas, camera, room, scene, controls, requestRender, targets }, actions)
-    disposeUnused(originals, resourcesOf(room))
-    requestRender()
-  }
 
   const pacer = createPacer()
   function recalibrate() {
@@ -223,8 +215,20 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
     renderer.dispose()
   })
 
+  // Warm the actual hover materials, including the glass and screen swaps.
+  for (const item of resourcesOf(room)) originals.add(item)
+  const updateHover = createInteraction({ canvas, camera, room, scene, controls, requestRender, targets }, actions)
+  disposeUnused(originals, resourcesOf(room))
+
   // Let the driver compile the room shaders in parallel when available.
   await renderer.compileAsync(scene, camera)
+  // Warm the full island and the desk view before fading out the loader.
+  render()
+  const playIntro = prepareIntro(camera, controls, targets, dialog, requestRender)
+  for (let i = 0; i < 2; i++) {
+    await new Promise(resolve => requestAnimationFrame(resolve))
+    render()
+  }
 
   const stats = import.meta.env.DEV ? createFrameStats(renderer, dialog) : null
   let activeUntil = 0
@@ -249,7 +253,7 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
       lights.setShadowSize(shadowSize)
       performanceMonitor.reset()
     }
-    updateHover?.()
+    updateHover()
     const waterChanged = updateWater(now, paused)
     const drawing = interacting || needsRender || waterChanged
     const skipMeasurement = paused || transition || !drawing
@@ -262,5 +266,5 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
     else performanceMonitor.measure(now, rate, pacer.hz, render)
   })
 
-  return { camera, controls, startInteraction }
+  return playIntro
 }

@@ -1,5 +1,6 @@
 import { assetUrl } from './assets.js'
-import { about, certificationItems, certifications, contact, labels, projects, site, skills } from './content.js'
+import { about, certificationItems, certifications, contact, labels, site, skills } from './content.js'
+import { projects } from './projects.js'
 import { icon } from './icons.js'
 
 function element(tag, className, text) {

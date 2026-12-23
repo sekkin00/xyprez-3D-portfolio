@@ -33,13 +33,52 @@
     </main>
     <div id="loading">
       <div class="loading-content">
-        <div class="sprout" aria-hidden="true"></div>
-        <h1></h1>
-        <progress max="1"></progress>
-        <div class="loading-caption">
-          <span role="status"></span>
-          <span class="percent" aria-hidden="true"></span>
-        </div>
+        <svg class="plant" viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <linearGradient id="clay" x1="0" y1="0" x2="0.8" y2="1">
+              <stop stop-color="#ffbf9d"/>
+              <stop offset=".6" stop-color="#f69980"/>
+              <stop offset="1" stop-color="#da7666"/>
+            </linearGradient>
+            <linearGradient id="leaf" x1="0" y1="0" x2=".4" y2="1">
+              <stop stop-color="#b7d98e"/>
+              <stop offset="1" stop-color="#509673"/>
+            </linearGradient>
+            <radialGradient id="shadow">
+              <stop stop-color="#945d42" stop-opacity=".26"/>
+              <stop offset="1" stop-color="#945d42" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <ellipse fill="url(#shadow)" cx="100" cy="178" rx="67" ry="11"/>
+          <path fill="url(#clay)" d="M58 115h84l-6 44q-2 19-36 19t-36-19Z"/>
+          <ellipse fill="#df7762" cx="100" cy="120" rx="42" ry="11"/>
+          <rect x="53" y="105" width="94" height="21" rx="10" fill="url(#clay)"/>
+          <ellipse cx="100" cy="108" rx="44" ry="9" fill="#ffd1ad"/>
+          <ellipse cx="100" cy="109" rx="38" ry="6" fill="#975b42"/>
+          <g class="shoot">
+            <g class="foliage">
+              <path d="M100 110Q92 85 108 48M99 101Q105 84 136 74M98 95Q92 78 63 66"
+                fill="none" stroke="#52875d" stroke-width="6" stroke-linecap="round"/>
+              <path fill="url(#leaf)" d="M101 68Q80 36 123 16Q135 15 132 32Q129 66 101 68"/>
+              <path fill="url(#leaf)" d="M92 87Q53 100 38 55Q36 45 51 47Q91 49 92 87"/>
+              <path fill="url(#leaf)" d="M108 92Q116 53 160 60Q170 61 162 74Q143 106 108 92"/>
+              <path fill="none" stroke="#e5f4b7" stroke-width="3" stroke-linecap="round"
+                d="M103 61Q107 48 119 33M86 84Q75 70 56 61M115 89Q126 77 146 71"/>
+            </g>
+          </g>
+          <g fill="#573733">
+            <ellipse cx="84" cy="144" rx="3" ry="4"/>
+            <ellipse cx="116" cy="144" rx="3" ry="4"/>
+            <path d="M95 148q5 7 10 0" fill="none" stroke="#573733" stroke-width="2.8" stroke-linecap="round"/>
+          </g>
+          <g fill="#ef786d">
+            <ellipse cx="77" cy="151" rx="6" ry="3"/>
+            <ellipse cx="123" cy="151" rx="6" ry="3"/>
+          </g>
+          <path fill="none" stroke="#ffcfad" stroke-width="4" stroke-linecap="round" d="M65 117l9 1M73 135l1 5"/>
+        </svg>
+        <div class="growth-track" aria-hidden="true"></div>
+        <span class="loading-status" role="status"></span>
       </div>
     </div>
     <aside id="help" hidden>

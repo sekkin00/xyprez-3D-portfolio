@@ -1,6 +1,6 @@
 import { assetUrl } from './assets.js'
 import { Float32BufferAttribute, MathUtils, MeshBasicMaterial, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
-import { projects } from './content.js'
+import { projects } from './projects.js'
 
 // Rotation is clockwise in degrees. Use 0, 90, 180 or 270.
 const orientation = {
