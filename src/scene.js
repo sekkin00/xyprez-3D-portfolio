@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createControls } from './controls.js'
 
 function addLights(scene) {
@@ -32,8 +33,9 @@ export async function createScene(canvas) {
   const target = new THREE.Vector3(-0.25, 6.75, 0.25)
   camera.position.set(-21.35, 21.65, -20.85)
 
-  const { scene: room } = await new GLTFLoader().loadAsync(
-    `${import.meta.env.BASE_URL}models/room.glb`,
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const { scene: room } = await loader.loadAsync(
+    `${import.meta.env.BASE_URL}models/room.optimized.glb`,
   )
   room.traverse(object => {
     if (!object.isMesh || object.name === 'BACKGROUND') return
