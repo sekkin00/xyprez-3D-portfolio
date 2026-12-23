@@ -20,10 +20,13 @@ retry.addEventListener('click', () => location.reload())
 
 let overlay
 let hideHint
-async function openOverlay(type, index) {
-  // Load the gallery and icons only on the first visit to a section.
+function prepareOverlay() {
   overlay ??= import('./overlay.js').then(module => module.createOverlay(() => hideHint?.()))
-  const open = await overlay
+  return overlay
+}
+
+async function openOverlay(type, index) {
+  const open = await prepareOverlay()
   open(type, index)
 }
 
@@ -59,5 +62,9 @@ loadRoom(canvas, fallback).then(result => {
   if (!result) return
   hideHint = result.hideHint
   result.startInteraction({ hideHint, openOverlay })
+  // Warm the small overlay chunk before the first camera glide finishes.
+  const warm = () => prepareOverlay().catch(() => { overlay = null })
+  if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1500 })
+  else setTimeout(warm, 100)
   if (document.querySelector('dialog').open) hideHint()
 })

@@ -161,7 +161,7 @@ export function setupWater(room, onTick) {
       pause()
       return false
     }
-    // The shared frame loop already caps updates at 30 fps.
+    // Use elapsed time so changing the render cap never changes animation speed.
     const delta = now - (previous ?? now)
     previous = now
     if (!delta) return false

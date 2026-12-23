@@ -10,7 +10,9 @@ import { setupWater } from './water.js'
 import { atmosphere, createHazeCanvas } from './atmosphere.js'
 import { setupLighting } from './lighting.js'
 import { site } from './content.js'
-import { monitorQuality, pixelRatio, quality } from './quality.js'
+import { displaySettings, monitorQuality, quality } from './quality.js'
+import { createPacer } from './pacing.js'
+import { createFrameStats } from './frameStats.js'
 import { disposeUnused, resourcesOf } from './resources.js'
 
 function addHaze(scene) {
@@ -104,15 +106,29 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
     renderer.render(scene, camera)
   }
 
-  let level
+  let level, display
   let lost = false
+  let lastWidth, lastHeight
+  let shadowSize
+  let resizeFinished = 0
   const lights = setupLighting(scene, renderer, requestRender)
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height || lost) return
-    lights.setShadowSize(width < quality.desktopWidth ? level.smallShadow : level.shadow)
-    renderer.setPixelRatio(pixelRatio(level))
-    renderer.setSize(width, height, false)
+    const next = displaySettings(level)
+    const unchanged = width === lastWidth && height === lastHeight && display?.ratio === next.ratio
+    display = next
+
+    // Bake once on load. Defer a different shadow size until movement settles.
+    const size = width < quality.desktopWidth ? level.smallShadow : level.shadow
+    if (!shadowSize) lights.setShadowSize(size)
+    if (shadowSize && (size !== shadowSize || !unchanged)) resizeFinished = performance.now() + 300
+    shadowSize = size
+    if (unchanged) return
+    lastWidth = width
+    lastHeight = height
+    // setPixelRatio followed by setSize reallocates the drawing buffer twice.
+    renderer.setDrawingBufferSize(width, height, display.ratio)
     camera.aspect = width / height
     // Keep the island in frame on narrow screens.
     camera.zoom = Math.min(1, camera.aspect / 1.16)
@@ -125,7 +141,7 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
   function requestRender() {
     needsRender = true
   }
-  const performanceMonitor = monitorQuality(next => {
+  const performanceMonitor = monitorQuality(renderer.getContext(), next => {
     level = next
     environment.setQuality(level)
     haze.setCount(level.haze)
@@ -141,9 +157,27 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
   }
 
   window.addEventListener('resize', resize)
-  controls.addEventListener('change', requestRender)
+  let dragging = false
+  let settling = false
+  controls.addEventListener('start', () => { dragging = true })
+  controls.addEventListener('end', () => { dragging = false })
+  window.addEventListener('blur', () => { dragging = false })
+  controls.addEventListener('change', () => {
+    settling = controls.enableDamping
+    requestRender()
+  })
   const dialog = document.querySelector('#overlay')
   const board = document.querySelector('#board')
+  let transition = false
+  function onTransition(event) {
+    if (event.target === dialog && event.propertyName === 'opacity' && !event.pseudoElement) {
+      transition = event.type === 'transitionrun'
+    }
+  }
+  dialog.addEventListener('transitionrun', onTransition)
+  dialog.addEventListener('transitioncancel', onTransition)
+  dialog.addEventListener('transitionend', onTransition)
+
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault()
     lost = true
@@ -171,6 +205,7 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
   window.addEventListener('pagehide', event => {
     if (event.persisted) return // Back/forward cache keeps the live page.
     renderer.setAnimationLoop(null)
+    performanceMonitor.reset()
     controls.dispose()
     lights.disposeSkies()
     disposeUnused(resourcesOf(scene))
@@ -180,23 +215,36 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
   // Let the driver compile the room shaders in parallel when available.
   await renderer.compileAsync(scene, camera)
 
-  let lastFrame = -1
+  const due = createPacer()
+  const stats = import.meta.env.DEV ? createFrameStats(renderer, dialog) : null
+  let activeUntil = 0
   renderer.setAnimationLoop(now => {
     if (document.hidden || lost) return
-    if (controls.enabled && !dialog.open) controls.update()
-    const frame = Math.floor(now * quality.fps / 1000)
-    if (frame === lastFrame) return
-    lastFrame = frame
-    updateHover?.()
-    // Share one draw with hover and glides. Freeze behind dialogs and at the board.
-    const paused = dialog.open || !board.hidden
-    const waterChanged = updateWater(now, paused)
-    if (needsRender || waterChanged) {
-      render()
-      needsRender = false
+    // Keep damping at display cadence, but stop updating a stationary camera.
+    if (settling && controls.enabled && !dialog.open) settling = controls.update()
+
+    const onBoard = !board.hidden
+    const paused = dialog.open || onBoard
+    const interacting = transition || (!dialog.open && (dragging || onBoard))
+    // GSAP and OrbitControls request draws throughout hover and camera movement.
+    if (interacting || needsRender) activeUntil = now + 120
+    const active = now < activeUntil
+    const rate = active ? display.active : display.idle
+    if (!due(now, rate)) return
+
+    if (resizeFinished && now >= resizeFinished && !active) {
+      resizeFinished = 0
+      lights.setShadowSize(shadowSize)
     }
-    if (waterChanged) performanceMonitor.sample(now)
-    else performanceMonitor.reset()
+    updateHover?.()
+    const waterChanged = updateWater(now, paused)
+    const drawing = interacting || needsRender || waterChanged
+    if (stats) stats(level, drawing, rate)
+    if (!drawing) return
+
+    needsRender = false
+    if (paused) render()
+    else performanceMonitor.measure(now, 1000 / display.active, render)
   })
 
   return { camera, controls, startInteraction }

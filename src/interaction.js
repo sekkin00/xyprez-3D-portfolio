@@ -139,6 +139,7 @@ export function createInteraction(context, { hideHint, openOverlay }) {
     if (event.pointerType === 'touch' || event.buttons || blocked()) return
     mouse = event
     needsHover = true
+    requestRender()
   })
 
   canvas.addEventListener('pointerup', event => {
