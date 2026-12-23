@@ -108,7 +108,7 @@ function groups(data, renderList) {
 function contactView() {
   const section = element('section', 'contact')
   const links = element('div', 'actions')
-  for (const profile of contact.links) links.append(link(profile.label, profile.url))
+  for (const profile of Object.values(contact.links)) links.append(link(profile.label, profile.url))
   section.append(element('p', '', contact.message), link(contact.email, 'mailto:' + contact.email), links)
   return section
 }

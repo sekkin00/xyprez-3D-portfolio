@@ -1,4 +1,5 @@
 import { Box3, Vector3 } from 'three'
+import { contact, resumePath } from './content.js'
 import { hoverConfig } from './hover.js'
 
 const { scales } = hoverConfig
@@ -15,9 +16,11 @@ export const hotspots = [
     view: null, hoverScale: scales.book },
   { name: 'HS_picture_frame', section: 'About Me', action: 'overlay', overlay: 'about',
     view: null, hoverScale: scales.wall, wallAxis: 'x' },
-  { name: 'HS_printer', section: 'Download Resume', action: 'download', view: null },
-  { name: 'HS_github_logo', section: 'GitHub', action: 'external', view: null, hoverScale: scales.logo, wallAxis: 'z' },
-  { name: 'HS_discord_logo', section: 'Discord', action: 'external', view: null, hoverScale: scales.logo, wallAxis: 'z' },
+  { name: 'HS_printer', section: 'Download Resume', action: 'download', url: resumePath, view: null },
+  { name: 'HS_github_logo', section: 'GitHub', action: 'external', url: contact.links.github.url,
+    view: null, hoverScale: scales.logo, wallAxis: 'z' },
+  { name: 'HS_discord_logo', section: 'Discord', action: 'external', url: contact.links.discord.url,
+    view: null, hoverScale: scales.logo, wallAxis: 'z' },
   { name: 'HS_sign_about_button', section: 'About', action: 'overlay', overlay: 'about',
     view: null, text: 'ABOUT(TEXT)', hoverScale: scales.sign },
   { name: 'HS_sign_projects_button', section: 'Projects', action: 'overlay', overlay: 'projects',

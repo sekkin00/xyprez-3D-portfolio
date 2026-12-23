@@ -1,3 +1,5 @@
+export const resumePath = 'resume.pdf'
+
 export const site = {
   name: 'Your Name',
   title: '3D Portfolio',
@@ -44,6 +46,7 @@ export const projects = [
     title: 'Project One',
     summary: 'A sample gallery of illustrated landscapes, from morning light to sunset.',
     tech: ['HTML', 'CSS', 'JavaScript'],
+    screenshot: { src: 'project-one.svg', alt: 'Sample landscape gallery' },
     images: [images.day, images.sunset, images.night],
     repository: 'https://example.com/project-one',
   },
@@ -51,6 +54,7 @@ export const projects = [
     title: 'Project Two',
     summary: 'A sample color palette picker inspired by the changing colors of the sky.',
     tech: ['JavaScript', 'SVG'],
+    screenshot: { src: 'project-two.svg', alt: 'Sample color palette picker' },
     images: [images.night, images.sunset, images.day],
     repository: 'https://example.com/project-two',
   },
@@ -65,20 +69,52 @@ export const certifications = [
   {
     title: 'Certifications',
     items: [
-      { title: 'Sample Certificate One', issuer: 'Example Academy', date: 'Month YYYY' },
-      { title: 'Sample Certificate Two', issuer: 'Example Institute', date: 'Month YYYY' },
+      {
+        id: 'certificate-one',
+        title: 'Sample Certificate One',
+        issuer: 'Example Academy',
+        date: 'Month YYYY',
+        type: 'certification',
+        description: 'A sample certificate for a course in web design.',
+        image: { src: 'certificate-one.svg', alt: 'Sample certificate with a sage ribbon' },
+      },
+      {
+        id: 'certificate-two',
+        title: 'Sample Certificate Two',
+        issuer: 'Example Institute',
+        date: 'Month YYYY',
+        type: 'certification',
+        description: 'A sample certificate for a course in programming.',
+        image: { src: 'certificate-two.svg', alt: 'Sample certificate with a coral ribbon' },
+      },
     ],
   },
   {
     title: 'Trainings',
     items: [
-      { title: 'Sample Training', issuer: 'Example Training Center', date: 'Month YYYY' },
+      {
+        id: 'training-one',
+        title: 'Sample Training',
+        issuer: 'Example Training Center',
+        date: 'Month YYYY',
+        type: 'training',
+        description: 'A sample workshop on building a simple web page.',
+        image: { src: 'training.svg', alt: 'Sample training record with a checklist' },
+      },
     ],
   },
   {
     title: 'Seminars',
     items: [
-      { title: 'Sample Seminar', issuer: 'Example University', date: 'Month YYYY' },
+      {
+        id: 'seminar-one',
+        title: 'Sample Seminar',
+        issuer: 'Example University',
+        date: 'Month YYYY',
+        type: 'seminar',
+        description: 'A sample seminar on presenting a portfolio.',
+        image: { src: 'seminar.svg', alt: 'Sample seminar record with a presentation board' },
+      },
     ],
   },
 ]
@@ -86,9 +122,9 @@ export const certifications = [
 export const contact = {
   message: 'Have a question about a project? Send me an email or find me online.',
   email: 'your.name@example.com',
-  links: [
-    { label: 'GitHub', url: 'https://example.com/github' },
-    { label: 'LinkedIn', url: 'https://example.com/linkedin' },
-    { label: 'Discord', url: 'https://example.com/discord' },
-  ],
+  links: {
+    github: { label: 'GitHub', url: 'https://example.com' },
+    linkedin: { label: 'LinkedIn', url: 'https://example.com' },
+    discord: { label: 'Discord', url: 'https://example.com' },
+  },
 }

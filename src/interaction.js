@@ -5,6 +5,20 @@ import { createGlide } from './glide.js'
 
 const dragThreshold = 5 // CSS pixels
 
+function followLink(hotspot) {
+  const link = document.createElement('a')
+  if (hotspot.action === 'download') {
+    link.href = import.meta.env.BASE_URL + hotspot.url
+    link.download = hotspot.url
+  } else {
+    link.href = hotspot.url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+  }
+  // Keep the click within the user's pointer event so new tabs are allowed.
+  link.click()
+}
+
 function createPicker(canvas, camera, targets) {
   const raycaster = new Raycaster()
   const pointer = new Vector2()
@@ -109,7 +123,7 @@ export function createInteraction(context, { hideHint, openOverlay }) {
           glideTo(target)
           return
         }
-        console.log(target.hotspot.name)
+        followLink(target.hotspot)
       }
     }
     if (event.pointerType === 'mouse') {
