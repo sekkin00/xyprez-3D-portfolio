@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createControls } from './controls.js'
+import { createInteraction } from './interaction.js'
 
 function addLights(scene) {
   const sky = new THREE.HemisphereLight(0xfffafa, 0xffe7de, 2)
@@ -61,7 +62,7 @@ export async function createScene(canvas, onProgress) {
   scene.add(room)
   const controls = createControls(camera, canvas, target)
 
-  // Only the camera moves, so the light's shadow map stays valid.
+  // Keep the room's baked-in-place shadows during small hover movements.
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
 
@@ -83,18 +84,33 @@ export async function createScene(canvas, onProgress) {
     render()
   }
 
+  let updateHover
+  let needsRender = false
+  function requestRender() {
+    needsRender = true
+  }
+
+  function startInteraction(onSelect) {
+    updateHover = createInteraction({ canvas, camera, room, scene, controls, requestRender }, onSelect)
+  }
+
   window.addEventListener('resize', resize)
   resize()
-  controls.addEventListener('change', render)
+  controls.addEventListener('change', requestRender)
   renderer.setAnimationLoop(() => {
     if (controls.enabled) {
       controls.update()
     } else {
       // A scripted camera move can disable controls to bypass all orbit limits.
       camera.lookAt(controls.target)
+      requestRender()
+    }
+    updateHover?.()
+    if (needsRender) {
       render()
+      needsRender = false
     }
   })
 
-  return { camera, controls }
+  return { camera, controls, startInteraction }
 }

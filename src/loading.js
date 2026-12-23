@@ -51,14 +51,14 @@ export async function loadRoom(canvas) {
     // Start the minimum display time alongside the download.
     const minimumTime = new Promise(resolve => setTimeout(resolve, 650))
     const { createScene } = await import('./scene.js')
-    await createScene(canvas, updateProgress)
+    const { startInteraction } = await createScene(canvas, updateProgress)
     progress.value = 1
     percent.textContent = '100%'
     await minimumTime
     screen.classList.add('leaving')
     await Promise.allSettled(screen.getAnimations().map(animation => animation.finished))
     screen.remove()
-    return setupHint()
+    return { hideHint: setupHint(), startInteraction }
   } catch (error) {
     console.error(error)
     progress.hidden = true

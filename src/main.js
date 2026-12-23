@@ -7,8 +7,13 @@ document.title = `${site.name} | ${site.title}`
 const canvas = document.querySelector('canvas')
 canvas.setAttribute('aria-label', site.roomDescription)
 
-loadRoom(canvas).then(hideHint => {
-  if (!hideHint) return
+loadRoom(canvas).then(result => {
+  if (!result) return
+  const { hideHint, startInteraction } = result
+  startInteraction(hotspot => {
+    hideHint()
+    console.log(hotspot.name)
+  })
   const openOverlay = createOverlay(hideHint)
 
   if (import.meta.env.DEV) {
