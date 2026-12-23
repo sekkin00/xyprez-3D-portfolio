@@ -1,4 +1,9 @@
-import * as THREE from 'three'
+import {
+  BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Float32BufferAttribute,
+  FrontSide, InstancedBufferAttribute, InstancedMesh, MathUtils, MeshBasicMaterial,
+  Object3D, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry,
+  SphereGeometry, Vector2, Vector3,
+} from 'three'
 
 const settings = {
   direction: 1, // 1 travels right, -1 travels left.
@@ -53,15 +58,15 @@ const settings = {
   },
 }
 
-const { randFloat, randInt } = THREE.MathUtils
+const { randFloat, randInt } = MathUtils
 const flat = {
   transparent: true, depthWrite: false, depthTest: true,
-  fog: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true,
+  fog: false, toneMapped: false, side: DoubleSide, forceSinglePass: true,
 }
 
 // Four batches at most. Only the room's registered boxes handle input.
 function batch(parent, name, geometry, material, count, order) {
-  const mesh = new THREE.InstancedMesh(geometry, material, count)
+  const mesh = new InstancedMesh(geometry, material, count)
   mesh.name = name
   mesh.renderOrder = order
   mesh.raycast = () => {}
@@ -70,7 +75,7 @@ function batch(parent, name, geometry, material, count, order) {
   return mesh
 }
 
-const pose = new THREE.Object3D()
+const pose = new Object3D()
 function place(mesh, i, x, y, z, width, height, tilt = 0, spin = 0) {
   pose.position.set(x, y, -z)
   pose.scale.set(width, height, 1)
@@ -81,15 +86,15 @@ function place(mesh, i, x, y, z, width, height, tilt = 0, spin = 0) {
 }
 
 // Rotate once from island coordinates to world coordinates.
-const upAxis = new THREE.Vector3(0, 1, 0)
+const upAxis = new Vector3(0, 1, 0)
 function worldPoint([right, height, depth]) {
-  return new THREE.Vector3(-right, height, depth)
-    .applyAxisAngle(upAxis, THREE.MathUtils.degToRad(settings.heading))
+  return new Vector3(-right, height, depth)
+    .applyAxisAngle(upAxis, MathUtils.degToRad(settings.heading))
 }
 
 function makeHills(scene) {
   const { layers, segments, opacity, nearTint, farTint, fog } = settings.hills
-  const geometry = new THREE.SphereGeometry(1, segments, 10)
+  const geometry = new SphereGeometry(1, segments, 10)
   // Offset the summit and give the shoulders different slopes.
   const points = geometry.attributes.position
   for (let i = 0; i < points.count; i++) {
@@ -98,12 +103,12 @@ function makeHills(scene) {
     points.setXYZ(i, x + 0.19 * y, y * ridge, z)
   }
   // Use a separate haze range so the water's short fog fade stays intact.
-  const material = new THREE.ShaderMaterial({
-    ...flat, side: THREE.FrontSide,
+  const material = new ShaderMaterial({
+    ...flat, side: FrontSide,
     uniforms: {
-      nearTint: { value: new THREE.Color(nearTint) },
-      farTint: { value: new THREE.Color(farTint) },
-      fogRange: { value: new THREE.Vector2(...fog) },
+      nearTint: { value: new Color(nearTint) },
+      farTint: { value: new Color(farTint) },
+      fogRange: { value: new Vector2(...fog) },
       opacity: { value: opacity },
     },
     vertexShader: `
@@ -134,7 +139,7 @@ function makeHills(scene) {
   })
   const hills = batch(scene, 'Horizon', geometry, material, layers.length, -6)
   layers.forEach(([bearing, radius, width, depth, peak, height], i) => {
-    const angle = THREE.MathUtils.degToRad(settings.heading - bearing)
+    const angle = MathUtils.degToRad(settings.heading - bearing)
     pose.position.set(Math.sin(angle) * radius, peak - height, Math.cos(angle) * radius)
     pose.rotation.set(0, angle + (i % 2) * Math.PI, 0)
     pose.scale.set(width, height, depth)
@@ -145,13 +150,13 @@ function makeHills(scene) {
 
 function makeBirds(scene) {
   // One swept quad per wing. The inner edge hinges along local +Z.
-  const wing = new THREE.BufferGeometry()
-  wing.setAttribute('position', new THREE.Float32BufferAttribute([
+  const wing = new BufferGeometry()
+  wing.setAttribute('position', new Float32BufferAttribute([
     0, 0, 0.28, 0, 0, -0.24, 0.92, 0, -0.69, 1, 0, -0.61,
   ], 3))
   wing.setIndex([0, 1, 2, 0, 2, 3])
   const { color, count } = settings.birds
-  const material = new THREE.MeshBasicMaterial({ ...flat, color })
+  const material = new MeshBasicMaterial({ ...flat, color })
   const wings = batch(scene, 'Gulls', wing, material, count[1] * 2, -4.5)
   wings.visible = false
   return wings
@@ -159,13 +164,13 @@ function makeBirds(scene) {
 
 function makeLeaves(parent) {
   const { colors, count, opacity } = settings.leaves
-  const shape = new THREE.Shape()
+  const shape = new Shape()
   shape.moveTo(-0.5, 0)
   shape.quadraticCurveTo(-0.08, 0.5, 0.5, 0)
   shape.quadraticCurveTo(0.06, -0.49, -0.5, 0)
-  const material = new THREE.MeshBasicMaterial({ ...flat, opacity })
-  const leaves = batch(parent, 'Leaves and petals', new THREE.ShapeGeometry(shape, 4), material, count, -0.25)
-  for (let i = 0; i < count; i++) leaves.setColorAt(i, new THREE.Color(colors[i % colors.length]))
+  const material = new MeshBasicMaterial({ ...flat, opacity })
+  const leaves = batch(parent, 'Leaves and petals', new ShapeGeometry(shape, 4), material, count, -0.25)
+  for (let i = 0; i < count; i++) leaves.setColorAt(i, new Color(colors[i % colors.length]))
   return leaves
 }
 
@@ -178,12 +183,12 @@ function makeWind(parent) {
     const angle = (i / 10 - 0.25) * Math.PI * 2
     loop.push([0.25 + r * Math.cos(angle), r * (1 + Math.sin(angle)), 0.2 - i * 0.02])
   }
-  const path = new THREE.CatmullRomCurve3([
+  const path = new CatmullRomCurve3([
     [-0.72, 0.02, 0], [-0.42, -0.025, -0.32], [-0.09, 0.04, 0],
     [0.16, 0, 0.23], ...loop, [0.36, -0.015, -0.04], [0.53, 0.018, 0],
-  ].map(point => new THREE.Vector3(...point)))
+  ].map(point => new Vector3(...point)))
   const points = path.getSpacedPoints(144)
-  const geometry = new THREE.PlaneGeometry(1, 1, points.length - 1, 1)
+  const geometry = new PlaneGeometry(1, 1, points.length - 1, 1)
   const { position, normal } = geometry.attributes
   // Store the perpendicular for the shader to expand the centerline into a ribbon.
   points.forEach((p, i) => {
@@ -193,11 +198,11 @@ function makeWind(parent) {
       normal.setXYZ(j, -tangent.y, tangent.x, 0)
     }
   })
-  const material = new THREE.ShaderMaterial({
+  const material = new ShaderMaterial({
     ...flat,
     uniforms: {
       age: { value: 0 }, trail: { value: wind.trail }, thickness: { value: wind.thickness },
-      direction: { value: settings.direction }, tint: { value: new THREE.Color(wind.color) },
+      direction: { value: settings.direction }, tint: { value: new Color(wind.color) },
       opacity: { value: wind.opacity },
     },
     vertexShader: `
@@ -225,14 +230,14 @@ function makeWind(parent) {
     `,
   })
   const max = wind.count[1]
-  geometry.setAttribute('timing', new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2))
+  geometry.setAttribute('timing', new InstancedBufferAttribute(new Float32Array(max * 2), 2))
   return batch(parent, 'Wind', geometry, material, max, -0.5)
 }
 
 export function createEnvironment(scene, camera, controls, requestRender) {
   const { birds, hills, leaves, wind, direction } = settings
-  const backdrop = new THREE.Object3D()
-  const moving = new THREE.Object3D()
+  const backdrop = new Object3D()
+  const moving = new Object3D()
   backdrop.add(moving)
   scene.add(backdrop)
   camera.far = hills.farPlane
@@ -243,25 +248,36 @@ export function createEnvironment(scene, camera, controls, requestRender) {
   const ribbons = wind.enabled && makeWind(moving)
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   motion.addEventListener('change', requestRender)
-  const forward = new THREE.Vector3()
+  const forward = new Vector3()
   let time = 0, drift = 0
   let nextFlock = birds.first, flight = 0
   let nextGust = wind.first, gust = 0, gustEnd = 0
   const flock = [], paths = []
 
-  const routes = birds.routes.map(route => new THREE.CatmullRomCurve3(route.points.map(worldPoint)))
-  const point = new THREE.Vector3()
-  const heading = new THREE.Vector3()
+  const routes = birds.routes.map(route => new CatmullRomCurve3(route.points.map(worldPoint)))
+  const point = new Vector3()
+  const heading = new Vector3()
+  let birdLimit = birds.count[1]
+
+  function setQuality(level) {
+    birdLimit = Math.min(level.birds, birds.count[1])
+    if (wings) {
+      flock.length = Math.min(flock.length, birdLimit)
+      wings.count = flock.length * 2
+    }
+    if (debris) debris.count = Math.min(level.leaves, leaves.count)
+  }
+
   let route = -1
   let fade = 0
-  const lead = new THREE.Vector3()
+  const lead = new Vector3()
 
   function launchBirds() {
     route = (route + 1) % routes.length
     flight = time
     nextFlock = time + randFloat(...birds.interval)
     flock.length = 0
-    const count = randInt(...birds.count)
+    const count = Math.min(birdLimit, randInt(...birds.count))
     for (let i = 0; i < count; i++) {
       flock.push({
         lag: i * birds.spacing + randFloat(0, 0.006),
@@ -279,7 +295,7 @@ export function createEnvironment(scene, camera, controls, requestRender) {
       return
     }
     const path = routes[route]
-    fade = THREE.MathUtils.smoothstep(Math.min(progress, 1 - progress), 0, birds.fade)
+    fade = MathUtils.smoothstep(Math.min(progress, 1 - progress), 0, birds.fade)
     flock.forEach((bird, i) => {
       const t = Math.max(0, progress - bird.lag)
       const along = direction > 0 ? t : 1 - t
@@ -338,14 +354,14 @@ export function createEnvironment(scene, camera, controls, requestRender) {
   function updateView() {
     if (wings) {
       wings.visible = !motion.matches && fade > 0
-      const near = THREE.MathUtils.smoothstep(camera.position.distanceTo(lead), ...birds.nearFade)
+      const near = MathUtils.smoothstep(camera.position.distanceTo(lead), ...birds.nearFade)
       wings.material.opacity = birds.opacity * fade * near
     }
     // Wind and leaves retain their original camera-relative placement.
     backdrop.position.copy(camera.position)
     backdrop.quaternion.copy(camera.quaternion)
     const distance = controls.getDistance()
-    const span = 2 * Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()) / 2)
+    const span = 2 * Math.tan(MathUtils.degToRad(camera.getEffectiveFOV()) / 2)
     const aspect = camera.aspect
     const unit = Math.min(1, aspect)
     camera.getWorldDirection(forward)
@@ -353,7 +369,7 @@ export function createEnvironment(scene, camera, controls, requestRender) {
     const depth = scene.fog.far - hills.fadeInset
     const up = Math.hypot(forward.x, forward.z)
     const sea = (hills.seaHeight - camera.position.y - forward.y * depth) / (up * depth * span)
-    const skyline = THREE.MathUtils.clamp(sea, -0.52, 0.23)
+    const skyline = MathUtils.clamp(sea, -0.52, 0.23)
     moving.visible = !motion.matches
     if (!moving.visible) return
     if (ribbons) {
@@ -369,11 +385,11 @@ export function createEnvironment(scene, camera, controls, requestRender) {
       }
     }
     if (debris) {
-      for (let i = 0; i < leaves.count; i++) {
+      for (let i = 0; i < debris.count; i++) {
         const phase = i * 2.4
-        const z = distance + THREE.MathUtils.lerp(...leaves.distances, (i * 0.61) % 1)
+        const z = distance + MathUtils.lerp(...leaves.distances, (i * 0.61) % 1)
         const h = span * z
-        const x = ((drift * (1 + 0.15 * Math.cos(phase)) + i / leaves.count) % 1 - 0.5) * 1.08
+        const x = ((drift * (1 + 0.15 * Math.cos(phase)) + i / debris.count) % 1 - 0.5) * 1.08
         const y = leaves.spread * Math.sin(phase) + leaves.wobble * Math.sin(time + phase)
         const size = leaves.size * h * unit * (0.82 + 0.18 * Math.cos(phase))
         const spin = time * leaves.spin + phase
@@ -382,5 +398,5 @@ export function createEnvironment(scene, camera, controls, requestRender) {
       }
     }
   }
-  return { tick, updateView }
+  return { tick, updateView, setQuality }
 }

@@ -1,4 +1,4 @@
-import { MathUtils } from 'three'
+import { MathUtils, TOUCH } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 const cameraLimits = {
@@ -16,6 +16,8 @@ export function createControls(camera, canvas, target) {
   controls.target.copy(target)
   controls.cursor.copy(target)
   controls.maxTargetRadius = cameraLimits.panRadius
+  controls.touches.ONE = TOUCH.ROTATE
+  controls.touches.TWO = TOUCH.DOLLY_PAN
   controls.enablePan = true
   controls.panSpeed = cameraLimits.panSpeed
   controls.update()

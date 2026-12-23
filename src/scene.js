@@ -1,24 +1,27 @@
-import * as THREE from 'three'
+import {
+  CanvasTexture, Fog, MeshStandardMaterial, PerspectiveCamera, SRGBColorSpace,
+  Scene, Sprite, SpriteMaterial, Vector3, WebGLRenderer,
+} from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createControls } from './controls.js'
-import { createInteraction } from './interaction.js'
-import { findHotspots } from './hotspots.js'
 import { setupScreens } from './screens.js'
 import { setupWater } from './water.js'
 import { atmosphere, createHazeCanvas } from './atmosphere.js'
 import { setupLighting } from './lighting.js'
-import { createEnvironment } from './environment.js'
+import { site } from './content.js'
+import { monitorQuality, pixelRatio, quality } from './quality.js'
+import { disposeUnused, resourcesOf } from './resources.js'
 
 function addHaze(scene) {
   const { layers, opacity, driftSpeed, driftRange } = atmosphere
-  const map = new THREE.CanvasTexture(createHazeCanvas())
-  map.colorSpace = THREE.SRGBColorSpace
-  const material = new THREE.SpriteMaterial({
+  const map = new CanvasTexture(createHazeCanvas())
+  map.colorSpace = SRGBColorSpace
+  const material = new SpriteMaterial({
     map, opacity, transparent: true, depthWrite: false, fog: false, toneMapped: false,
   })
   const sprites = layers.map(([x, y, z, width, height]) => {
-    const sprite = new THREE.Sprite(material)
+    const sprite = new Sprite(material)
     sprite.position.set(x, y, z)
     sprite.scale.set(width, height, 1)
     sprite.renderOrder = -5 // Behind the transparent sea and outside the hotspot group.
@@ -26,36 +29,46 @@ function addHaze(scene) {
     return sprite
   })
 
-  return function driftHaze(time) {
-    sprites.forEach((sprite, i) => {
-      sprite.position.x = layers[i][0] + driftRange * Math.sin(time * driftSpeed + i)
-    })
+  return {
+    setCount(count) {
+      sprites.forEach((sprite, i) => { sprite.visible = i < count })
+    },
+    drift(time) {
+      sprites.forEach((sprite, i) => {
+        if (sprite.visible) sprite.position.x = layers[i][0] + driftRange * Math.sin(time * driftSpeed + i)
+      })
+    },
   }
 }
 
-export async function createScene(canvas, onProgress) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-  const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(atmosphere.horizon)
-  const driftHaze = addHaze(scene)
+export async function createScene(canvas, modelURL, onProgress, fallback) {
+  // Start the model before fetching the interaction and scenery modules.
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const [model, { createInteraction }, { findHotspots }, { createEnvironment }] = await Promise.all([
+    loader.loadAsync(modelURL, onProgress),
+    import('./interaction.js'),
+    import('./hotspots.js'),
+    import('./environment.js'),
+  ])
+  const room = model.scene
+  const originals = resourcesOf(room)
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
+  const scene = new Scene()
+  scene.fog = new Fog(atmosphere.horizon)
+  const haze = addHaze(scene)
 
   // Frame the 12-unit island and sign from the open corner of the room.
-  const camera = new THREE.PerspectiveCamera(32, 1, 1, 100)
-  const target = new THREE.Vector3(-0.25, 6.75, 0.25)
+  const camera = new PerspectiveCamera(32, 1, 1, 100)
+  const target = new Vector3(-0.25, 6.75, 0.25)
   camera.position.set(-21.35, 21.65, -20.85)
 
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const { scene: room } = await loader.loadAsync(
-    `${import.meta.env.BASE_URL}models/room.optimized.glb`,
-    onProgress,
-  )
   room.traverse(object => {
     if (!object.isMesh || object.name === 'BACKGROUND') return
     // Keep the island crisp even when a close-up moves the orbit target.
     object.material.fog = false
     // GLTFLoader preserves the original Blender name here, including the dot.
     if (object.userData.name === 'Cube.004') {
-      object.material = new THREE.MeshStandardMaterial({
+      object.material = new MeshStandardMaterial({
         fog: false,
         transparent: true,
         opacity: 0.15,
@@ -78,7 +91,7 @@ export async function createScene(canvas, onProgress) {
   const controls = createControls(camera, canvas, target)
   const environment = createEnvironment(scene, camera, controls, requestRender)
   const updateWater = setupWater(room, time => {
-    driftHaze(time)
+    haze.drift(time)
     environment.tick(time)
   })
 
@@ -91,9 +104,14 @@ export async function createScene(canvas, onProgress) {
     renderer.render(scene, camera)
   }
 
+  let level
+  let lost = false
+  const lights = setupLighting(scene, renderer, requestRender)
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    if (!width || !height || lost) return
+    lights.setShadowSize(width < quality.desktopWidth ? level.smallShadow : level.shadow)
+    renderer.setPixelRatio(pixelRatio(level))
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     // Keep the island in frame on narrow screens.
@@ -107,20 +125,68 @@ export async function createScene(canvas, onProgress) {
   function requestRender() {
     needsRender = true
   }
-  setupLighting(scene, renderer, requestRender)
+  const performanceMonitor = monitorQuality(next => {
+    level = next
+    environment.setQuality(level)
+    haze.setCount(level.haze)
+    resize()
+  })
 
   function startInteraction(actions) {
+    // The hover setup clones materials after the initial screen and glass swaps.
+    for (const item of resourcesOf(room)) originals.add(item)
     updateHover = createInteraction({ canvas, camera, room, scene, controls, requestRender, targets }, actions)
+    disposeUnused(originals, resourcesOf(room))
+    requestRender()
   }
 
   window.addEventListener('resize', resize)
-  resize()
   controls.addEventListener('change', requestRender)
   const dialog = document.querySelector('#overlay')
   const board = document.querySelector('#board')
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault()
+    lost = true
+    updateWater(0, true)
+    performanceMonitor.reset()
+    fallback(site.restoring)
+    // Detach GPU handles while the old context still owns them. Keep bitmap data.
+    lights.disposeSkies()
+    for (const resource of resourcesOf(scene)) resource.dispose()
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    // Three restores its own buffers first. Re-bake our static lighting next.
+    try {
+      lights.restore()
+      lost = false
+      fallback()
+      resize()
+    } catch (error) {
+      lost = true
+      console.warn('Room restoration failed', error)
+      fallback(site.loadError)
+    }
+  })
+
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) return // Back/forward cache keeps the live page.
+    renderer.setAnimationLoop(null)
+    controls.dispose()
+    lights.disposeSkies()
+    disposeUnused(resourcesOf(scene))
+    renderer.dispose()
+  })
+
+  // Let the driver compile the room shaders in parallel when available.
+  await renderer.compileAsync(scene, camera)
+
+  let lastFrame = -1
   renderer.setAnimationLoop(now => {
-    if (document.hidden) return
-    if (controls.enabled) controls.update()
+    if (document.hidden || lost) return
+    if (controls.enabled && !dialog.open) controls.update()
+    const frame = Math.floor(now * quality.fps / 1000)
+    if (frame === lastFrame) return
+    lastFrame = frame
     updateHover?.()
     // Share one draw with hover and glides. Freeze behind dialogs and at the board.
     const paused = dialog.open || !board.hidden
@@ -129,6 +195,8 @@ export async function createScene(canvas, onProgress) {
       render()
       needsRender = false
     }
+    if (waterChanged) performanceMonitor.sample(now)
+    else performanceMonitor.reset()
   })
 
   return { camera, controls, startInteraction }

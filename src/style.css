@@ -61,6 +61,8 @@
   --project-min: 19rem;
   --hint-width: 23rem;
   --loader-width: 18rem;
+  --safe-x: max(var(--edge), env(safe-area-inset-left), env(safe-area-inset-right));
+  --safe-y: max(var(--edge), env(safe-area-inset-top), env(safe-area-inset-bottom));
   --panel-limit: min(90dvh, 100dvh - 2 * var(--edge));
 
   /* Clay surfaces and controls */
@@ -94,7 +96,9 @@
 [hidden] { display: none !important; }
 body, h1, h2, h3, p, ul, dl, dd { margin: 0; }
 body { background: var(--sky); }
-canvas { display: block; width: 100vw; height: 100dvh; }
+canvas { display: block; width: 100%; height: 100dvh; touch-action: none; }
+html:has(body:not(.fallback)) { overscroll-behavior: none; }
+img { height: auto; }
 ul { list-style: none; padding: 0; }
 svg {
   width: var(--icon);
@@ -148,6 +152,56 @@ button, .external {
 :is(button, .external):active { translate: 0 var(--press); box-shadow: var(--inset); }
 :focus-visible { outline: var(--ring); outline-offset: var(--xs); }
 :is(button, .external):focus-visible { box-shadow: var(--halo); }
+
+/* Keep section links in the Tab order even when the room is available. */
+body:not(.fallback) #sections {
+  position: fixed;
+  top: var(--safe-y);
+  left: var(--safe-x);
+  z-index: 2;
+  width: 1px;
+  height: 1px;
+}
+body:not(.fallback) #sections :is(h1, p, a:not(:focus)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+body:not(.fallback) #sections a:focus {
+  position: fixed;
+  top: var(--safe-y);
+  left: var(--safe-x);
+  max-width: calc(100vw - 2 * var(--safe-x));
+}
+.fallback :is(#board, #help, #loading) { display: none; }
+.fallback canvas { position: fixed; visibility: hidden; }
+.fallback main {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--safe-y) var(--safe-x);
+}
+.fallback #sections {
+  width: min(100%, var(--contact-width));
+  padding: var(--gutter);
+  background: var(--cream);
+  box-shadow: var(--panel-shadow);
+  border-radius: var(--panel-radius);
+  text-align: center;
+}
+.fallback h1 { margin-top: 0; }
+.fallback ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--md);
+  margin-block: var(--xl);
+}
+.fallback a { width: 100%; }
+.fallback button { background: var(--paper); color: var(--pine); }
 
 /* Loading */
 #loading {
@@ -229,7 +283,7 @@ progress::-moz-progress-bar {
 #help, #board {
   position: fixed;
   bottom: max(var(--edge), env(safe-area-inset-bottom));
-  inset-inline: var(--edge);
+  inset-inline: var(--safe-x);
   display: flex;
   gap: var(--md);
   pointer-events: none;
@@ -550,6 +604,25 @@ h3 {
   .credentials strong { grid-column: 1 / -1; }
   .project-grid .actions { flex-direction: column; align-items: stretch; }
   .contact .external { padding: var(--sm); gap: var(--sm); }
+}
+
+/* Phone sheets keep the close button clear of the notch in either orientation. */
+@media (max-width: 36rem), (pointer: coarse) and (max-height: 32rem) {
+  :root {
+    --button: 3rem;
+    --panel-limit: calc(100dvh - 2 * var(--safe-y));
+    --tap: clamp(1.75rem, 8vw, 2.75rem);
+  }
+  #overlay, #overlay[data-view] {
+    width: calc(100vw - 2 * var(--safe-x));
+    max-width: none;
+    height: var(--panel-limit);
+    border-radius: var(--radius);
+  }
+  .overlay-card { height: 100%; }
+  .overlay-card header { padding-block: var(--sm); }
+  .overlay-body { flex: 1; }
+  .gallery-controls { gap: var(--xs); }
 }
 
 @media (prefers-reduced-motion: no-preference) {

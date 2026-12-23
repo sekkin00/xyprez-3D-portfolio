@@ -7,12 +7,15 @@ export const site = {
   loading: 'Loading room',
   loadError: 'The room couldn’t load. Please try again.',
   retry: 'Try again',
+  touchHint: "Tap things in the room to explore. There's a sign outside the room, too.",
+  restoring: 'The room is reconnecting. You can still explore the sections below.',
   hint: "Hover and click things in the room to explore. There's a sign outside the room, too.",
   help: '?',
   helpLabel: 'Show exploration tip',
 }
 
 export const labels = {
+  resume: 'Resume',
   about: 'About me',
   projects: 'Projects',
   skills: 'Skills',
@@ -76,7 +79,7 @@ The previews pair an example palette with the illustrations that inspired it. Co
     tech: ['JavaScript', 'SVG'],
     screenshot: { src: 'project-two.svg', alt: 'Sample color palette picker' },
     images: [
-      { src: 'project-two.svg', alt: 'Sample palette with five swatches and a shade slider' },
+      { width: 960, height: 540, src: 'project-two.svg', alt: 'Sample palette with five swatches and a shade slider' },
       images.night, images.sunset, images.coast, images.day, images.dawn,
     ],
     repository: 'https://example.com/project-two',

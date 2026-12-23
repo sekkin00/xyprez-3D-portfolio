@@ -19,7 +19,7 @@ function setupHint() {
     timer = setTimeout(hideHint, 10_000)
   }
 
-  hint.textContent = site.hint
+  hint.textContent = matchMedia('(pointer: coarse)').matches ? site.touchHint : site.hint
   button.textContent = site.help
   button.setAttribute('aria-label', site.helpLabel)
   button.addEventListener('click', showHint)
@@ -31,7 +31,7 @@ function setupHint() {
   return hideHint
 }
 
-export async function loadRoom(canvas) {
+export async function loadRoom(canvas, fallback) {
   const screen = document.querySelector('#loading')
   const progress = screen.querySelector('progress')
   const percent = screen.querySelector('.percent')
@@ -48,10 +48,23 @@ export async function loadRoom(canvas) {
   }
 
   try {
+    // Paint the loading screen before asking the browser to start the GPU.
+    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
+    if (!canvas.getContext('webgl2', { alpha: true, antialias: true })) {
+      throw new Error('WebGL 2 unavailable')
+    }
+    // Let the model transfer overlap the Three.js download.
+    const modelURL = import.meta.env.BASE_URL + 'models/room.optimized.glb'
+    const preload = document.createElement('link')
+    preload.rel = 'preload'
+    preload.as = 'fetch'
+    preload.crossOrigin = 'anonymous'
+    preload.href = modelURL
+    document.head.append(preload)
     // Start the minimum display time alongside the download.
     const minimumTime = new Promise(resolve => setTimeout(resolve, 650))
     const { createScene } = await import('./scene.js')
-    const { startInteraction } = await createScene(canvas, updateProgress)
+    const { startInteraction } = await createScene(canvas, modelURL, updateProgress, fallback)
     progress.value = 1
     percent.textContent = '100%'
     await minimumTime
@@ -60,13 +73,8 @@ export async function loadRoom(canvas) {
     screen.remove()
     return { hideHint: setupHint(), startInteraction }
   } catch (error) {
-    console.error(error)
-    progress.hidden = true
-    percent.textContent = ''
-    status.textContent = site.loadError
-    const retry = screen.querySelector('button')
-    retry.textContent = site.retry
-    retry.hidden = false
-    retry.addEventListener('click', () => location.reload())
+    console.warn('Room unavailable', error)
+    screen.remove()
+    fallback(site.loadError)
   }
 }

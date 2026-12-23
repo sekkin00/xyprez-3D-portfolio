@@ -2,12 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="data:," />
     <title></title>
   </head>
   <body>
-    <canvas></canvas>
+    <main>
+      <canvas></canvas>
+      <div id="sections">
+        <h1></h1>
+        <p role="status"></p>
+        <nav><ul></ul></nav>
+        <button type="button" hidden></button>
+      </div>
+    </main>
     <div id="loading">
       <div class="loading-content">
         <div class="sprout" aria-hidden="true"></div>
@@ -17,7 +25,6 @@
           <span role="status"></span>
           <span class="percent" aria-hidden="true"></span>
         </div>
-        <button type="button" hidden></button>
       </div>
     </div>
     <aside id="help" hidden>

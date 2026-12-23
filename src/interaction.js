@@ -1,8 +1,9 @@
-import { Box3Helper, Group, Raycaster, Vector2, Vector3 } from 'three'
+import { Box3, Box3Helper, Group, Raycaster, Vector2, Vector3 } from 'three'
 import { createHover } from './hover.js'
 import { createGlide } from './glide.js'
 
 const dragThreshold = 5 // CSS pixels
+const touchThreshold = 10
 
 function followLink(hotspot) {
   const link = document.createElement('a')
@@ -22,6 +23,8 @@ function createPicker(canvas, camera) {
   const raycaster = new Raycaster()
   const pointer = new Vector2()
   const hit = new Vector3()
+  const padded = new Box3()
+  const center = new Vector3()
 
   return function pick(event, targets) {
     const rect = canvas.getBoundingClientRect()
@@ -36,6 +39,21 @@ function createPicker(canvas, camera) {
     for (const target of targets) {
       if (!raycaster.ray.intersectBox(target.box, hit)) continue
       const d = raycaster.ray.origin.distanceToSquared(hit)
+      if (d < distance) {
+        distance = d
+        nearest = target
+      }
+    }
+    // Prefer direct hits. Only expand misses, so neighboring logos stay distinct.
+    if (nearest || event.pointerType !== 'touch') return nearest
+    const unitsPerPixel = 2 / (camera.projectionMatrix.elements[5] * rect.height)
+    for (const target of targets) {
+      target.box.getCenter(center)
+      const pixels = target.hotspot.action === 'paper' ? 5 : 12
+      const padding = pixels * unitsPerPixel * camera.position.distanceTo(center)
+      padded.copy(target.box).expandByScalar(padding)
+      if (!raycaster.ray.intersectBox(padded, hit)) continue
+      const d = raycaster.ray.distanceSqToPoint(center)
       if (d < distance) {
         distance = d
         nearest = target
@@ -106,7 +124,8 @@ export function createInteraction(context, { hideHint, openOverlay }) {
   }
 
   function moved(event) {
-    return Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > dragThreshold
+    const threshold = event.pointerType === 'touch' ? touchThreshold : dragThreshold
+    return Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > threshold
   }
 
   canvas.addEventListener('pointerdown', event => {

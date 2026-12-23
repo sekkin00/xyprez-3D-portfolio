@@ -7,7 +7,6 @@ const waterConfig = {
   driftSpeed: 0.055,  // Cells per second along X.
   wobble: 0.09,
   opacity: 0.7,
-  fps: 30,
 }
 
 // Cover wide views without changing the cell size or stretching the seabed.
@@ -130,7 +129,7 @@ export function setupWater(room, onTick) {
   const time = { value: 0 }
   // Share the water clock and its pause rules with the haze.
   onTick(0)
-  const { scale, thickness, driftSpeed, wobble, opacity, fps } = waterConfig
+  const { scale, thickness, driftSpeed, wobble, opacity } = waterConfig
   water.material = new ShaderMaterial({
     vertexShader,
     fragmentShader,
@@ -151,7 +150,6 @@ export function setupWater(room, onTick) {
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let previous
-  let elapsed = 0
   function pause() {
     previous = undefined
   }
@@ -163,12 +161,12 @@ export function setupWater(room, onTick) {
       pause()
       return false
     }
-    elapsed += (now - (previous ?? now)) / 1000
+    // The shared frame loop already caps updates at 30 fps.
+    const delta = now - (previous ?? now)
     previous = now
-    const next = Math.floor(elapsed * fps) / fps
-    if (time.value === next) return false
-    time.value = next
-    onTick(next)
+    if (!delta) return false
+    time.value += delta / 1000
+    onTick(time.value)
     return true
   }
 }

@@ -35,8 +35,12 @@ function aboutView() {
   return section
 }
 
-function previewImage(image) {
+function previewImage(image, width = 600, height = 300) {
   const img = element('img')
+  img.loading = 'lazy'
+  img.decoding = 'async'
+  img.width = image.width ?? width
+  img.height = image.height ?? height
   img.src = `${import.meta.env.BASE_URL}images/${image.src}`
   img.alt = image.alt
   return img
@@ -121,7 +125,7 @@ function certificationView(item) {
   const meta = element('div', 'credential-meta')
   meta.append(tags([item.type]), element('h3', '', item.issuer), element('span', 'date', item.date),
     element('p', '', item.description))
-  section.append(previewImage(item.image), meta)
+  section.append(previewImage(item.image, 640, 440), meta)
   return section
 }
 
@@ -129,7 +133,7 @@ function credentials(items) {
   const list = element('ul', 'credentials')
   for (const item of items) {
     const row = element('li')
-    row.append(previewImage(item.image), element('strong', '', item.title), element('span', '', item.issuer),
+    row.append(previewImage(item.image, 640, 440), element('strong', '', item.title), element('span', '', item.issuer),
       element('span', 'date', item.date))
     list.append(row)
   }
@@ -210,6 +214,12 @@ export function createOverlay(onOpen) {
   close.addEventListener('click', () => dialog.close())
   dialog.addEventListener('click', event => {
     if (event.target === dialog) dialog.close()
+  })
+
+  // Release gallery nodes and listeners once the closing transition ends.
+  dialog.addEventListener('close', async () => {
+    await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished))
+    if (!dialog.open) body.replaceChildren()
   })
 
   // Wrap Tab at the boundaries, including dialogs with only a close button.

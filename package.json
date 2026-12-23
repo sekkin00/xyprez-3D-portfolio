@@ -5,6 +5,7 @@
   "scripts": {
     "optimize:model": "node scripts/optimize-model.js",
     "dev": "vite",
+    "dev:host": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview"
   },

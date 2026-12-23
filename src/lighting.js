@@ -1,13 +1,14 @@
-import * as THREE from 'three'
+import {
+  AgXToneMapping, Color, DirectionalLight, HemisphereLight, MathUtils,
+  NeutralToneMapping, NoToneMapping, PCFShadowMap, PMREMGenerator, PointLight,
+  SRGBColorSpace, Scene, Vector3,
+} from 'three'
 import { Sky } from 'three/addons/objects/Sky.js'
 
 const lighting = {
   preset: 'lively',
   saturation: 1.2, // Lively base colors, from 1 (original) to 1.4.
   palm: { material: 'Material.094', color: 0xe5ff65, glow: 0.105 },
-  desktopWidth: 1024,
-  desktopMap: 4096,
-  smallMap: 2048,
   // The island spans 12 units. Palm shadows reach over 50 units across the sea.
   shadow: {
     distance: 24, width: 22, top: 17, bottom: -10, near: 0.5, far: 94,
@@ -23,7 +24,7 @@ const lighting = {
       overheadColor: 0xc9c8ff, overhead: 1.25, bounce: 10,
       bias: -0.00082, normalBias: 0,
       environment: 0.1,
-      tone: THREE.NeutralToneMapping, exposure: 1.25,
+      tone: NeutralToneMapping, exposure: 1.25,
     },
     cycles: {
       elevation: 14.8, rotation: -129, diameter: 0.545, // Blender angles in degrees
@@ -32,7 +33,7 @@ const lighting = {
       overhead: 1.36, bounce: 7,
       bias: -0.00082, normalBias: 0,
       environment: 0.2,
-      tone: THREE.AgXToneMapping, exposure: 1.74,
+      tone: AgXToneMapping, exposure: 1.74,
     },
     soft: {
       elevation: 57.24, rotation: -29.05, diameter: 0.85,
@@ -41,17 +42,17 @@ const lighting = {
       overhead: 0, bounce: 0,
       bias: -0.00014, normalBias: 0.03,
       environment: 0,
-      tone: THREE.NoToneMapping, exposure: 1,
+      tone: NoToneMapping, exposure: 1,
     },
   },
 }
 
 function sunDirection(preset) {
   // Blender's zero points along +Y. glTF maps (x, y, z) to (x, z, -y).
-  const elevation = THREE.MathUtils.degToRad(preset.elevation)
-  const rotation = THREE.MathUtils.degToRad(preset.rotation)
+  const elevation = MathUtils.degToRad(preset.elevation)
+  const rotation = MathUtils.degToRad(preset.rotation)
   const horizontal = Math.cos(elevation)
-  return new THREE.Vector3(
+  return new Vector3(
     horizontal * Math.sin(rotation), Math.sin(elevation), -horizontal * Math.cos(rotation),
   )
 }
@@ -64,28 +65,28 @@ function bakeSky(renderer, direction) {
   sky.material.uniforms.sunPosition.value.copy(direction)
   sky.material.uniforms.showSunDisc.value = false
   sky.material.uniforms.cloudCoverage.value = 0
-  const skyScene = new THREE.Scene()
+  const skyScene = new Scene()
   skyScene.add(sky)
-  const generator = new THREE.PMREMGenerator(renderer)
+  const generator = new PMREMGenerator(renderer)
   const environment = generator.fromScene(skyScene)
   generator.dispose()
   sky.dispose()
-  return environment.texture
+  return environment
 }
 
 function preparePalette(scene) {
   const colors = new Map()
-  const boost = THREE.MathUtils.clamp(lighting.saturation, 1, 1.4)
+  const boost = MathUtils.clamp(lighting.saturation, 1, 1.4)
   const palm = lighting.palm
-  const glow = new THREE.Color(palm.color).multiplyScalar(palm.glow)
+  const glow = new Color(palm.color).multiplyScalar(palm.glow)
 
   // Cache both colors once per GLB material. Hover clones keep the same name.
   scene.traverse(({ material }) => {
     if (!material?.isMeshStandardMaterial || !material.toneMapped || !material.name) return
     if (colors.has(material.name)) return
     const original = material.color.clone()
-    const { h, s, l } = original.getHSL({}, THREE.SRGBColorSpace)
-    const vivid = new THREE.Color().setHSL(h, Math.min(1, s * boost), l, THREE.SRGBColorSpace)
+    const { h, s, l } = original.getHSL({}, SRGBColorSpace)
+    const vivid = new Color().setHSL(h, Math.min(1, s * boost), l, SRGBColorSpace)
     colors.set(material.name, { original, vivid })
   })
 
@@ -105,10 +106,10 @@ function preparePalette(scene) {
 export function setupLighting(scene, renderer, requestRender) {
   const { shadow, presets, overhead, bounce } = lighting
   const applyPalette = preparePalette(scene)
-  const sun = new THREE.DirectionalLight()
-  const fill = new THREE.HemisphereLight()
+  const sun = new DirectionalLight()
+  const fill = new HemisphereLight()
   // The desk blocks some skylight. A small static map keeps the area below it darker.
-  const skylight = new THREE.DirectionalLight()
+  const skylight = new DirectionalLight()
   skylight.position.fromArray(overhead.position)
   skylight.castShadow = true
   skylight.shadow.mapSize.setScalar(overhead.map)
@@ -119,17 +120,16 @@ export function setupLighting(scene, renderer, requestRender) {
     far: overhead.far,
   })
   skylight.shadow.camera.updateProjectionMatrix()
-  const roomLight = new THREE.PointLight(bounce.color, 0, bounce.reach)
+  const roomLight = new PointLight(bounce.color, 0, bounce.reach)
   roomLight.position.fromArray(bounce.position)
   scene.add(sun, fill, skylight, roomLight)
-  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.outputColorSpace = SRGBColorSpace
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.type = PCFShadowMap
   renderer.shadowMap.autoUpdate = false
 
   sun.castShadow = true
-  const size = window.innerWidth >= lighting.desktopWidth ? lighting.desktopMap : lighting.smallMap
-  sun.shadow.mapSize.set(size, size)
+  let size
   Object.assign(sun.shadow.camera, {
     left: -shadow.width / 2, right: shadow.width / 2,
     top: shadow.top, bottom: shadow.bottom, near: shadow.near, far: shadow.far,
@@ -149,7 +149,7 @@ export function setupLighting(scene, renderer, requestRender) {
     sun.shadow.bias = preset.bias
     sun.shadow.normalBias = preset.normalBias
     // Approximate the sun disc with a fixed filter radius in shadow-map pixels.
-    const halfAngle = THREE.MathUtils.degToRad(preset.diameter / 2)
+    const halfAngle = MathUtils.degToRad(preset.diameter / 2)
     sun.shadow.radius = Math.tan(halfAngle) * shadow.filterDistance * size / shadow.width
     fill.color.set(preset.sky)
     fill.groundColor.set(preset.ground)
@@ -161,14 +161,36 @@ export function setupLighting(scene, renderer, requestRender) {
     // Lively and Cycles share the same sun direction and sky bake.
     const skyKey = `${preset.elevation},${preset.rotation}`
     if (preset.environment && !skies.has(skyKey)) skies.set(skyKey, bakeSky(renderer, direction))
-    scene.environment = skies.get(skyKey) ?? null
+    scene.environment = skies.get(skyKey)?.texture ?? null
     scene.environmentIntensity = preset.environment
     renderer.toneMapping = preset.tone
     renderer.toneMappingExposure = preset.exposure
     renderer.shadowMap.needsUpdate = true
     requestRender()
   }
-  apply()
+
+  function setShadowSize(limit) {
+    const next = Math.min(limit, renderer.capabilities.maxTextureSize)
+    if (next === size) return
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null
+    size = next
+    sun.shadow.mapSize.setScalar(size)
+    apply()
+  }
+
+  function disposeSkies() {
+    for (const target of skies.values()) target.dispose()
+    skies.clear()
+    scene.environment = null
+  }
+
+  function restore() {
+    // Render targets have no CPU copy after a context loss.
+    sun.shadow.map = null
+    skylight.shadow.map = null
+    apply()
+  }
 
   if (import.meta.env.DEV) {
     const names = Object.keys(presets)
@@ -180,4 +202,5 @@ export function setupLighting(scene, renderer, requestRender) {
       console.log('Lighting preset', active)
     })
   }
+  return { setShadowSize, restore, disposeSkies }
 }
