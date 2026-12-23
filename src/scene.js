@@ -5,6 +5,7 @@ import { createControls } from './controls.js'
 import { createInteraction } from './interaction.js'
 import { findHotspots } from './hotspots.js'
 import { setupScreens } from './screens.js'
+import { setupWater } from './water.js'
 
 function addLights(scene) {
   const sky = new THREE.HemisphereLight(0xfffafa, 0xffe7de, 2)
@@ -62,6 +63,7 @@ export async function createScene(canvas, onProgress) {
     }
   })
   scene.add(room)
+  const updateWater = setupWater(room)
   const targets = findHotspots(room)
   await setupScreens(targets)
   const controls = createControls(camera, canvas, target)
@@ -85,7 +87,7 @@ export async function createScene(canvas, onProgress) {
     // Keep the island in frame on narrow screens.
     camera.zoom = Math.min(1, camera.aspect / 1.16)
     camera.updateProjectionMatrix()
-    render()
+    requestRender()
   }
 
   let updateHover
@@ -101,10 +103,16 @@ export async function createScene(canvas, onProgress) {
   window.addEventListener('resize', resize)
   resize()
   controls.addEventListener('change', requestRender)
-  renderer.setAnimationLoop(() => {
+  const dialog = document.querySelector('#overlay')
+  const board = document.querySelector('#board')
+  renderer.setAnimationLoop(now => {
+    if (document.hidden) return
     if (controls.enabled) controls.update()
     updateHover?.()
-    if (needsRender) {
+    // Share one draw with hover and glides. Freeze behind dialogs and at the board.
+    const paused = dialog.open || !board.hidden
+    const waterChanged = updateWater(now, paused)
+    if (needsRender || waterChanged) {
       render()
       needsRender = false
     }
