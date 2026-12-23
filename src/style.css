@@ -1,6 +1,25 @@
 :root {
   --sky: #d8edf2;
+  --cream: #fffaee;
+  --sage: #94b7a0;
+  --deep-sage: #365f50;
+  --coral: #f1907d;
+  --wood: #825841;
+  --blue: #b7d3e4;
+  --ink: #40312b;
+  --track: #e9e0cf;
+  --rim: #fffdf8;
+  --pill: 999px;
+  --radius: 22px;
+  --clay: inset 0 2px 2px #ffffffa6, inset 0 -3px 4px #7447281c,
+    0 6px 16px #533d2621, 0 2px 4px #533d2612;
+  --inset: inset 0 2px 5px #64483433, 0 2px 0 #fff;
+  font-family: 'Arial Rounded MT Bold', ui-rounded, system-ui, sans-serif;
+  color: var(--ink);
 }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -11,4 +30,150 @@ canvas {
   display: block;
   width: 100vw;
   height: 100dvh;
+}
+
+button {
+  border: 0;
+  padding: 0.7em 1.25em;
+  border-radius: var(--pill);
+  background: var(--deep-sage);
+  color: var(--cream);
+  box-shadow: var(--clay);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.round-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 1.35rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--deep-sage);
+  outline-offset: 4px;
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--cream);
+  transition: opacity 300ms ease-out;
+}
+
+#loading.leaving { opacity: 0; }
+
+.loading-content {
+  width: min(17rem, 80vw);
+  text-align: center;
+}
+
+.loading-content h1 {
+  margin: 18px 0 20px;
+  font-size: 2.15rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+/* Two leaves and a pot echo the plants on the windowsill. */
+.sprout {
+  position: relative;
+  margin: 40px auto 0;
+  width: 44px;
+  height: 32px;
+  background: var(--coral);
+  border-radius: 7px 7px 16px 16px;
+  box-shadow: var(--clay);
+}
+
+.sprout::before, .sprout::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  right: 50%;
+  width: 26px;
+  height: 21px;
+  border-radius: 5px 100%;
+  background: var(--sage);
+  box-shadow: var(--clay);
+}
+
+.sprout::after {
+  left: 50%;
+  height: 31px;
+  border-radius: 100% 5px;
+  background: var(--deep-sage);
+}
+
+progress {
+  display: block;
+  width: 100%;
+  height: 16px;
+  border: none;
+  border-radius: var(--pill);
+  overflow: hidden;
+  accent-color: var(--deep-sage);
+  background: var(--track);
+  box-shadow: var(--inset);
+}
+
+progress[value] { appearance: none; }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value {
+  background: var(--sage);
+  border-radius: var(--pill);
+  box-shadow: var(--clay);
+}
+progress::-moz-progress-bar {
+  background: var(--sage);
+  border-radius: var(--pill);
+  box-shadow: var(--clay);
+}
+
+.loading-caption {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--wood);
+}
+
+#help {
+  position: fixed;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  right: 20px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  pointer-events: none;
+}
+
+#help button { pointer-events: auto; flex: none; }
+
+#hint {
+  margin: 0;
+  max-width: 21rem;
+  padding: 14px 20px;
+  border-radius: var(--radius);
+  background: var(--cream);
+  box-shadow: var(--clay);
+  font-size: 0.94rem;
+  line-height: 1.45;
+  font-weight: 700;
+  text-wrap: balance;
+  opacity: 0;
+  transition: opacity 250ms;
+}
+
+#hint.visible { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  #loading, #hint { transition: none; }
 }

@@ -8,6 +8,22 @@
   </head>
   <body>
     <canvas></canvas>
+    <div id="loading">
+      <div class="loading-content">
+        <div class="sprout" aria-hidden="true"></div>
+        <h1></h1>
+        <progress max="1"></progress>
+        <div class="loading-caption">
+          <span role="status"></span>
+          <span class="percent" aria-hidden="true"></span>
+        </div>
+        <button type="button" hidden></button>
+      </div>
+    </div>
+    <aside id="help" hidden>
+      <p id="hint" role="status"></p>
+      <button class="round-button" type="button" aria-controls="hint"></button>
+    </aside>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

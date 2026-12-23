@@ -19,7 +19,7 @@ function addLights(scene) {
   scene.add(sky, sun)
 }
 
-export async function createScene(canvas) {
+export async function createScene(canvas, onProgress) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -36,6 +36,7 @@ export async function createScene(canvas) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene: room } = await loader.loadAsync(
     `${import.meta.env.BASE_URL}models/room.optimized.glb`,
+    onProgress,
   )
   room.traverse(object => {
     if (!object.isMesh || object.name === 'BACKGROUND') return
