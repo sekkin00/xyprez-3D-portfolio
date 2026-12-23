@@ -3,18 +3,27 @@ import { hoverConfig } from './hover.js'
 
 const { scales } = hoverConfig
 
+// Leave view null for auto-framing, or replace "view: null" with the output of C.
 export const hotspots = [
-  { name: 'HS_monitor_right', section: 'Project 1', action: 'project', cameraView: null, hoverScale: scales.monitor },
-  { name: 'HS_monitor_left', section: 'Project 2', action: 'project', cameraView: null, hoverScale: scales.monitor },
-  { name: 'HS_cork_board', section: 'Certifications', action: 'overlay', cameraView: null, hoverScale: scales.wall, wallAxis: 'z' },
-  { name: 'HS_book', section: 'Skills', action: 'overlay', cameraView: null, hoverScale: scales.book },
-  { name: 'HS_picture_frame', section: 'About Me', action: 'overlay', cameraView: null, hoverScale: scales.wall, wallAxis: 'x' },
-  { name: 'HS_printer', section: 'Download Resume', action: 'download', cameraView: null },
-  { name: 'HS_github_logo', section: 'GitHub', action: 'external', cameraView: null, hoverScale: scales.logo, wallAxis: 'z' },
-  { name: 'HS_discord_logo', section: 'Discord', action: 'external', cameraView: null, hoverScale: scales.logo, wallAxis: 'z' },
-  { name: 'HS_sign_about_button', section: 'About', action: 'overlay', cameraView: null, text: 'ABOUT(TEXT)', hoverScale: scales.sign },
-  { name: 'HS_sign_projects_button', section: 'Projects', action: 'overlay', cameraView: null, text: 'PROJECT(TEXT)', hoverScale: scales.sign },
-  { name: 'HS_sign_contact_button', section: 'Contact', action: 'overlay', cameraView: null, text: 'CONTACT(TEXT)', hoverScale: scales.sign },
+  { name: 'HS_monitor_right', section: 'Project 1', action: 'overlay', overlay: 'project', projectIndex: 0,
+    view: null, hoverScale: scales.monitor },
+  { name: 'HS_monitor_left', section: 'Project 2', action: 'overlay', overlay: 'project', projectIndex: 1,
+    view: null, hoverScale: scales.monitor },
+  { name: 'HS_cork_board', section: 'Certifications', action: 'overlay', overlay: 'certifications',
+    view: null, hoverScale: scales.wall, wallAxis: 'z' },
+  { name: 'HS_book', section: 'Skills', action: 'overlay', overlay: 'skills',
+    view: null, hoverScale: scales.book },
+  { name: 'HS_picture_frame', section: 'About Me', action: 'overlay', overlay: 'about',
+    view: null, hoverScale: scales.wall, wallAxis: 'x' },
+  { name: 'HS_printer', section: 'Download Resume', action: 'download', view: null },
+  { name: 'HS_github_logo', section: 'GitHub', action: 'external', view: null, hoverScale: scales.logo, wallAxis: 'z' },
+  { name: 'HS_discord_logo', section: 'Discord', action: 'external', view: null, hoverScale: scales.logo, wallAxis: 'z' },
+  { name: 'HS_sign_about_button', section: 'About', action: 'overlay', overlay: 'about',
+    view: null, text: 'ABOUT(TEXT)', hoverScale: scales.sign },
+  { name: 'HS_sign_projects_button', section: 'Projects', action: 'overlay', overlay: 'projects',
+    view: null, text: 'PROJECT(TEXT)', hoverScale: scales.sign },
+  { name: 'HS_sign_contact_button', section: 'Contact', action: 'overlay', overlay: 'contact',
+    view: null, text: 'CONTACT(TEXT)', hoverScale: scales.sign },
 ]
 
 const minSize = new Vector3(0.48, 0.5, 0.3)
@@ -37,13 +46,19 @@ export function findHotspots(room) {
 
     const parts = [node]
     const box = new Box3().setFromObject(node, true)
+    let labelCenter
     if (hotspot.text) {
       const text = nodes.get(hotspot.text.toLowerCase())
       if (!text) {
         console.warn('Missing sign text:', hotspot.text)
-      } else if (!node.getObjectById(text.id)) {
-        parts.push(text)
-        box.expandByObject(text, true)
+      } else {
+        // The post extends below the board, so aim at its lettering.
+        const labelBox = new Box3().setFromObject(text, true)
+        labelCenter = labelBox.getCenter(new Vector3())
+        if (!node.getObjectById(text.id)) {
+          parts.push(text)
+          box.union(labelBox)
+        }
       }
     }
 
@@ -57,7 +72,7 @@ export function findHotspots(room) {
     if (hotspot.name.endsWith('_logo')) size.multiplyScalar(1.09)
     else size.multiplyScalar(1.18).max(minSize)
     box.setFromCenterAndSize(center, size)
-    targets.push({ hotspot, parts, box })
+    targets.push({ hotspot, parts, box, labelCenter })
   }
   return targets
 }

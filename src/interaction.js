@@ -1,6 +1,7 @@
 import { Box3Helper, Group, Raycaster, Vector2, Vector3 } from 'three'
 import { findHotspots } from './hotspots.js'
 import { createHover } from './hover.js'
+import { createGlide } from './glide.js'
 
 const dragThreshold = 5 // CSS pixels
 
@@ -31,7 +32,7 @@ function createPicker(canvas, camera, targets) {
   }
 }
 
-function setupDebug(scene, targets, requestRender) {
+function setupDebug({ scene, requestRender, controls }, targets, dialog, openOverlay) {
   const helpers = new Group()
   helpers.visible = false
   for (const target of targets) {
@@ -42,20 +43,30 @@ function setupDebug(scene, targets, requestRender) {
     helpers.add(helper)
   }
   scene.add(helpers)
+  const previews = ['about', 'project', 'projects', 'skills', 'certifications', 'contact']
   window.addEventListener('keydown', event => {
-    if (event.key.toLowerCase() !== 'h' || event.repeat) return
-    if (event.ctrlKey || event.metaKey || event.altKey) return
-    helpers.visible = !helpers.visible
-    requestRender()
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key.toLowerCase() === 'h') {
+      helpers.visible = !helpers.visible
+      requestRender()
+    }
+    const type = previews[Number(event.key) - 1]
+    if (type && (controls.enabled || dialog.open)) openOverlay(type)
   })
 }
 
-export function createInteraction({ canvas, camera, room, scene, controls, requestRender }, onSelect) {
+export function createInteraction(context, { hideHint, openOverlay }) {
+  const { canvas, camera, room, controls, requestRender } = context
   const dialog = document.querySelector('#overlay')
   const targets = findHotspots(room)
   const pick = createPicker(canvas, camera, targets)
   const setHover = createHover(canvas, room, targets, requestRender)
-  if (import.meta.env.DEV) setupDebug(scene, targets, requestRender)
+  const glideTo = createGlide(context, dialog, openOverlay)
+  if (import.meta.env.DEV) setupDebug(context, targets, dialog, openOverlay)
+
+  function blocked() {
+    return !controls.enabled || dialog.open
+  }
 
   let press = null
   let mouse = null
@@ -75,12 +86,12 @@ export function createInteraction({ canvas, camera, room, scene, controls, reque
   canvas.addEventListener('pointerdown', event => {
     reset()
     // A second finger cancels the first tap when pinching or panning.
-    if (event.isPrimary && event.button === 0 && !dialog.open) press = event
+    if (event.isPrimary && event.button === 0 && !blocked()) press = event
   })
 
   canvas.addEventListener('pointermove', event => {
     if (press && moved(event)) press = null
-    if (event.pointerType === 'touch' || event.buttons || dialog.open) return
+    if (event.pointerType === 'touch' || event.buttons || blocked()) return
     mouse = event
     needsHover = true
   })
@@ -88,10 +99,18 @@ export function createInteraction({ canvas, camera, room, scene, controls, reque
   canvas.addEventListener('pointerup', event => {
     const tap = press && press.pointerId === event.pointerId && !moved(event)
     press = null
-    if (dialog.open) return
+    if (blocked()) return
     if (tap) {
       const target = pick(event)
-      if (target) onSelect(target.hotspot)
+      if (target) {
+        hideHint()
+        if (target.hotspot.action === 'overlay') {
+          reset()
+          glideTo(target)
+          return
+        }
+        console.log(target.hotspot.name)
+      }
     }
     if (event.pointerType === 'mouse') {
       mouse = event
@@ -111,7 +130,7 @@ export function createInteraction({ canvas, camera, room, scene, controls, reque
   window.addEventListener('resize', refreshHover)
 
   return function updateHover() {
-    if (dialog.open) {
+    if (blocked()) {
       reset()
     } else if (mouse && needsHover) {
       setHover(pick(mouse))

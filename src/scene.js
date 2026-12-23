@@ -90,21 +90,15 @@ export async function createScene(canvas, onProgress) {
     needsRender = true
   }
 
-  function startInteraction(onSelect) {
-    updateHover = createInteraction({ canvas, camera, room, scene, controls, requestRender }, onSelect)
+  function startInteraction(actions) {
+    updateHover = createInteraction({ canvas, camera, room, scene, controls, requestRender }, actions)
   }
 
   window.addEventListener('resize', resize)
   resize()
   controls.addEventListener('change', requestRender)
   renderer.setAnimationLoop(() => {
-    if (controls.enabled) {
-      controls.update()
-    } else {
-      // A scripted camera move can disable controls to bypass all orbit limits.
-      camera.lookAt(controls.target)
-      requestRender()
-    }
+    if (controls.enabled) controls.update()
     updateHover?.()
     if (needsRender) {
       render()

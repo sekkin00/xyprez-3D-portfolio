@@ -41,14 +41,11 @@ export function createControls(camera, canvas, target) {
   reducedMotion.addEventListener('change', updateMotion)
 
   if (import.meta.env.DEV) {
-    const coordinates = vector => vector.toArray().map(value => Number(value.toFixed(3)))
+    const coordinates = vector => vector.toArray().map(value => Number(value.toFixed(3))).join(', ')
     window.addEventListener('keydown', event => {
       if (event.key.toLowerCase() !== 'c' || event.repeat) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
-      console.log('Camera view', {
-        position: coordinates(camera.position),
-        target: coordinates(controls.target),
-      })
+      console.log(`view: { position: [${coordinates(camera.position)}], target: [${coordinates(controls.target)}] }`)
     })
   }
 
