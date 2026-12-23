@@ -37,6 +37,16 @@ export async function createScene(canvas) {
   )
   room.traverse(object => {
     if (!object.isMesh || object.name === 'BACKGROUND') return
+    // GLTFLoader preserves the original Blender name here, including the dot.
+    if (object.userData.name === 'Cube.004') {
+      object.material = new THREE.MeshStandardMaterial({
+        transparent: true,
+        opacity: 0.15,
+        depthWrite: false,
+      })
+      object.castShadow = false
+      return
+    }
     object.castShadow = true
     object.receiveShadow = true
     // Give the blanket priority where it shares a surface with the mattress.
@@ -73,5 +83,15 @@ export async function createScene(canvas) {
   window.addEventListener('resize', resize)
   resize()
   controls.addEventListener('change', render)
-  renderer.setAnimationLoop(() => controls.update())
+  renderer.setAnimationLoop(() => {
+    if (controls.enabled) {
+      controls.update()
+    } else {
+      // A scripted camera move can disable controls to bypass all orbit limits.
+      camera.lookAt(controls.target)
+      render()
+    }
+  })
+
+  return { camera, controls }
 }
