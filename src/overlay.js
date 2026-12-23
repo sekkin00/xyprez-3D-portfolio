@@ -1,4 +1,4 @@
-import { about, certifications, contact, labels, projects, site, skills } from './content.js'
+import { about, certificationItems, certifications, contact, labels, projects, site, skills } from './content.js'
 
 function element(tag, className, text) {
   const node = document.createElement(tag)
@@ -84,6 +84,14 @@ function projectCard(project, showDetails) {
   return card
 }
 
+function certificationView(item) {
+  const section = element('section', 'certification')
+  const meta = element('div', 'credential-meta')
+  meta.append(tags([item.type]), element('span', '', item.issuer), element('span', 'date', item.date))
+  section.append(previewImage(item.image), meta, element('p', '', item.description))
+  return section
+}
+
 function credentials(items) {
   const list = element('ul', 'credentials')
   for (const item of items) {
@@ -138,12 +146,15 @@ export function createOverlay(onOpen) {
     },
     skills: () => groups(skills, tags),
     certifications: () => groups(certifications, credentials),
+    certification: index => certificationView(certificationItems[index]),
     contact: contactView,
   }
 
   function open(type, index = 0) {
     dialog.dataset.view = type
-    title.textContent = type === 'project' ? projects[index].title : labels[type]
+    if (type === 'project') title.textContent = projects[index].title
+    else if (type === 'certification') title.textContent = certificationItems[index].title
+    else title.textContent = labels[type]
     body.replaceChildren(views[type](index))
     body.scrollTop = 0
     if (!dialog.open) {

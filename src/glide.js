@@ -1,5 +1,18 @@
 import { MathUtils, Sphere, Vector3 } from 'three'
 import { gsap } from 'gsap'
+import { certificationItems, labels } from './content.js'
+
+function boardView(box, camera, canvas) {
+  // Face the board head-on and reserve space above and below for buttons.
+  const target = box.getCenter(new Vector3())
+  const size = box.getSize(new Vector3())
+  const height = Math.max(0.24, 1 - 164 / canvas.clientHeight)
+  const halfHeight = Math.tan(MathUtils.degToRad(camera.getEffectiveFOV()) / 2)
+  const fit = Math.max(size.x / camera.aspect, size.y / height)
+  const position = target.clone()
+  position.z -= fit / (2 * halfHeight)
+  return { position, target }
+}
 
 function focusView({ hotspot, box, labelCenter }, camera, controls) {
   if (hotspot.view) {
@@ -26,13 +39,24 @@ function focusView({ hotspot, box, labelCenter }, camera, controls) {
   return { position, target }
 }
 
-export function createGlide({ camera, controls, requestRender }, dialog, openOverlay) {
+export function createGlide({ camera, controls, canvas, requestRender }, dialog, board, openOverlay) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let tween
+  let resizeBoard
+
+  const back = board.querySelector('.back')
+  const all = board.querySelector('.view-all')
+  back.textContent = labels.back
+  board.querySelector('p').textContent = labels.paperHint
+  all.textContent = `${labels.viewAll} (${certificationItems.length})`
+  back.addEventListener('click', goBack)
+  all.addEventListener('click', () => openOverlay('certifications'))
+  window.addEventListener('resize', () => resizeBoard?.())
 
   function restore() {
     tween.kill()
     tween = null
+    resizeBoard = null
     // Preserve responsive zoom if the window changed size while reading.
     controls.zoom0 = camera.zoom
     controls.reset()
@@ -41,13 +65,14 @@ export function createGlide({ camera, controls, requestRender }, dialog, openOve
 
   function goBack() {
     if (!tween || tween.reversed()) return
+    board.hidden = true
     if (motion.matches || tween.time() === 0) restore()
     else tween.reverse()
   }
 
   // Escape also works before the dialog has appeared.
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !dialog.open) goBack()
+    if (event.key === 'Escape' && !event.repeat && !dialog.open) goBack()
   })
 
   motion.addEventListener('change', () => {
@@ -57,10 +82,26 @@ export function createGlide({ camera, controls, requestRender }, dialog, openOve
   })
 
   return function glideTo(target) {
-    const view = focusView(target, camera, controls)
+    const isBoard = target.hotspot.action === 'board'
+    let view = focusView(target, camera, controls)
     const progress = { value: 0 }
     controls.saveState()
     controls.enabled = false
+
+    function draw() {
+      camera.position.lerpVectors(controls.position0, view.position, progress.value)
+      controls.target.lerpVectors(controls.target0, view.target, progress.value)
+      camera.lookAt(controls.target)
+      requestRender()
+    }
+
+    if (isBoard && !target.hotspot.view) {
+      resizeBoard = () => {
+        view = boardView(target.box, camera, canvas)
+        draw()
+      }
+      resizeBoard()
+    }
 
     // Both vectors follow one reversible tween, even on an early Escape.
     tween = gsap.to(progress, {
@@ -68,13 +109,13 @@ export function createGlide({ camera, controls, requestRender }, dialog, openOve
       value: 1,
       duration: 1,
       ease: 'power2.inOut',
-      onUpdate() {
-        camera.position.lerpVectors(controls.position0, view.position, progress.value)
-        controls.target.lerpVectors(controls.target0, view.target, progress.value)
-        camera.lookAt(controls.target)
-        requestRender()
-      },
+      onUpdate: draw,
       onComplete() {
+        // Board dialogs close in place. Only Back or Escape reverses this glide.
+        if (isBoard) {
+          board.hidden = false
+          return
+        }
         const { overlay, projectIndex } = target.hotspot
         dialog.addEventListener('close', goBack, { once: true })
         openOverlay(overlay, projectIndex)

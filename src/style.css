@@ -186,6 +186,72 @@ progress::-moz-progress-bar {
 
 #hint.visible { opacity: 1; }
 
+/* Leave the canvas clickable between the board controls. */
+body:has(#board:not([hidden])) #help { display: none; }
+#board {
+  position: fixed;
+  inset: max(16px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+#board button {
+  pointer-events: auto;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+#board .back, #board p {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.back::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: rotate(45deg);
+}
+
+#board p, .view-all {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+}
+
+#board p {
+  margin: 0;
+  padding: 11px 18px;
+  border-radius: var(--pill);
+  box-shadow: var(--clay);
+  font-weight: 750;
+  text-align: center;
+}
+
+.view-all { bottom: 0; }
+.view-all::before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  flex: none;
+  background: radial-gradient(circle, currentColor 47%, transparent 52%) 0 0 / 50% 50%;
+}
+
+@media (max-width: 510px), (max-height: 420px) {
+  #board { inset: 10px; gap: 8px; font-size: 0.88rem; }
+  #board p { position: static; transform: none; padding: 10px 12px; }
+  #board .back { padding-inline: 14px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #loading, #hint { transition: none; }
 }
@@ -325,6 +391,24 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow: hidden; }
 
 .credentials strong { grid-column: 1 / -1; }
 .credentials .date { text-align: right; }
+
+.certification { display: grid; gap: 16px; }
+.certification img {
+  width: 100%;
+  max-height: 42dvh;
+  object-fit: contain;
+  border-radius: var(--small-radius);
+}
+.credential-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: var(--wood);
+  font-weight: 800;
+}
+.credential-meta .tags { color: var(--deep-sage); text-transform: capitalize; }
+.credential-meta .date { margin-left: auto; font-size: 0.92rem; }
 
 .actions { gap: 12px 20px; }
 .external {

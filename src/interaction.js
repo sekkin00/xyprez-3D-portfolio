@@ -1,5 +1,4 @@
 import { Box3Helper, Group, Raycaster, Vector2, Vector3 } from 'three'
-import { findHotspots } from './hotspots.js'
 import { createHover } from './hover.js'
 import { createGlide } from './glide.js'
 
@@ -19,12 +18,12 @@ function followLink(hotspot) {
   link.click()
 }
 
-function createPicker(canvas, camera, targets) {
+function createPicker(canvas, camera) {
   const raycaster = new Raycaster()
   const pointer = new Vector2()
   const hit = new Vector3()
 
-  return function pick(event) {
+  return function pick(event, targets) {
     const rect = canvas.getBoundingClientRect()
     pointer.x = 2 * (event.clientX - rect.left) / rect.width - 1
     pointer.y = 1 - 2 * (event.clientY - rect.top) / rect.height
@@ -46,7 +45,7 @@ function createPicker(canvas, camera, targets) {
   }
 }
 
-function setupDebug({ scene, requestRender, controls }, targets, dialog, openOverlay) {
+function setupDebug({ scene, requestRender, targets }, activeTargets, blocked, openOverlay) {
   const helpers = new Group()
   helpers.visible = false
   for (const target of targets) {
@@ -65,21 +64,34 @@ function setupDebug({ scene, requestRender, controls }, targets, dialog, openOve
       requestRender()
     }
     const type = previews[Number(event.key) - 1]
-    if (type && (controls.enabled || dialog.open)) openOverlay(type)
+    if (type && (!blocked() || document.querySelector('#overlay').open)) openOverlay(type)
   })
+  return function updateBoxes() {
+    if (!helpers.visible) return
+    targets.forEach((target, i) => {
+      helpers.children[i].visible = activeTargets().includes(target)
+    })
+  }
 }
 
 export function createInteraction(context, { hideHint, openOverlay }) {
-  const { canvas, camera, room, controls, requestRender } = context
+  const { canvas, camera, room, controls, requestRender, targets } = context
   const dialog = document.querySelector('#overlay')
-  const targets = findHotspots(room)
-  const pick = createPicker(canvas, camera, targets)
+  const board = document.querySelector('#board')
+  const papers = targets.filter(target => target.hotspot.action === 'paper')
+  const roomTargets = targets.filter(target => target.hotspot.action !== 'paper')
+  const pick = createPicker(canvas, camera)
   const setHover = createHover(canvas, room, targets, requestRender)
-  const glideTo = createGlide(context, dialog, openOverlay)
-  if (import.meta.env.DEV) setupDebug(context, targets, dialog, openOverlay)
+  const glideTo = createGlide(context, dialog, board, openOverlay)
+  let updateBoxes
+  if (import.meta.env.DEV) updateBoxes = setupDebug(context, activeTargets, blocked, openOverlay)
+
+  function activeTargets() {
+    return board.hidden ? roomTargets : papers
+  }
 
   function blocked() {
-    return !controls.enabled || dialog.open
+    return dialog.open || (board.hidden && !controls.enabled)
   }
 
   let press = null
@@ -114,17 +126,15 @@ export function createInteraction(context, { hideHint, openOverlay }) {
     const tap = press && press.pointerId === event.pointerId && !moved(event)
     press = null
     if (blocked()) return
-    if (tap) {
-      const target = pick(event)
-      if (target) {
-        hideHint()
-        if (target.hotspot.action === 'overlay') {
-          reset()
-          glideTo(target)
-          return
-        }
-        followLink(target.hotspot)
-      }
+    const target = tap && pick(event, activeTargets())
+    if (target) {
+      hideHint()
+      reset()
+      const { hotspot } = target
+      if (hotspot.action === 'paper') openOverlay('certification', hotspot.index)
+      else if (hotspot.action === 'overlay' || hotspot.action === 'board') glideTo(target)
+      else followLink(hotspot)
+      return
     }
     if (event.pointerType === 'mouse') {
       mouse = event
@@ -144,10 +154,11 @@ export function createInteraction(context, { hideHint, openOverlay }) {
   window.addEventListener('resize', refreshHover)
 
   return function updateHover() {
+    updateBoxes?.()
     if (blocked()) {
       reset()
     } else if (mouse && needsHover) {
-      setHover(pick(mouse))
+      setHover(pick(mouse, activeTargets()))
       needsHover = false
     }
   }

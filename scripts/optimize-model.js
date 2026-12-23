@@ -16,12 +16,16 @@ const specialNames = [
 const prd = await readFile('PRD.md', 'utf8')
 const hotspots = [...prd.matchAll(/^\| `(HS_\w+)`/gim)].map(match => match[1].toLowerCase())
 if (!hotspots.length) throw new Error('Missing hotspot table in PRD.md')
+const papers = Array.from({ length: 7 }, (_, i) => `hs_cert_0${i + 1}`)
+const required = new Set([...hotspots, ...papers])
+const screens = ['monitor_left_screen', 'monitor_right_screen']
 
 function checkNames(root) {
   const names = root.listNodes().filter(node => node.getMesh()).map(node => node.getName())
   const lowerNames = names.map(name => name.toLowerCase())
   const missing = [
-    ...hotspots.filter(name => !lowerNames.includes(name)),
+    ...[...required].filter(name => !lowerNames.includes(name)),
+    ...screens.filter(screen => !lowerNames.some(name => name.includes(screen))),
     ...specialNames.filter(name => !names.includes(name)),
   ]
   if (missing.length) throw new Error(`Missing model nodes: ${missing.join(', ')}`)
@@ -45,7 +49,7 @@ await document.transform(dedup(), prune({ keepLeaves: true }), weld())
 const protectedMeshes = new Set()
 for (const node of root.listNodes()) {
   const name = node.getName()
-  if (/^HS_/i.test(name) || specialNames.includes(name)) {
+  if (/^HS_/i.test(name) || specialNames.includes(name) || screens.some(s => name.toLowerCase().includes(s))) {
     protectedMeshes.add(node.getMesh())
   }
 }
@@ -83,7 +87,7 @@ for (const node of result.listNodes()) {
     triangles += triangleCount(primitive)
   }
 }
-console.log(`${bytes.length} bytes, ${triangles} triangles, ${hotspots.length + specialNames.length} required nodes verified`)
+console.log(`${bytes.length} bytes, ${triangles} triangles, ${required.size + screens.length + specialNames.length} required nodes verified`)
 if (bytes.length >= 10_000_000 || triangles >= 800_000) {
   throw new Error('Model exceeds the size or triangle budget. Output left unchanged.')
 }

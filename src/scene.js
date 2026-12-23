@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createControls } from './controls.js'
 import { createInteraction } from './interaction.js'
+import { findHotspots } from './hotspots.js'
+import { setupScreens } from './screens.js'
 
 function addLights(scene) {
   const sky = new THREE.HemisphereLight(0xfffafa, 0xffe7de, 2)
@@ -60,6 +62,8 @@ export async function createScene(canvas, onProgress) {
     }
   })
   scene.add(room)
+  const targets = findHotspots(room)
+  await setupScreens(targets)
   const controls = createControls(camera, canvas, target)
 
   // Keep the room's baked-in-place shadows during small hover movements.
@@ -91,7 +95,7 @@ export async function createScene(canvas, onProgress) {
   }
 
   function startInteraction(actions) {
-    updateHover = createInteraction({ canvas, camera, room, scene, controls, requestRender }, actions)
+    updateHover = createInteraction({ canvas, camera, room, scene, controls, requestRender, targets }, actions)
   }
 
   window.addEventListener('resize', resize)

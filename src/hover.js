@@ -13,17 +13,24 @@ export const hoverConfig = {
   wallClearance: 0.025, // Pull forward as the object grows.
   glow: new Color(0xffca79),
   glowStrength: 0.4,
+  paper: {
+    scale: 1.04, cycle: 2, angle: 1, sway: 0.003, lift: 0.006, wallClearance: 0.01,
+  },
 }
 
 function prepareHover(room, target, requestRender) {
   // Scale around the box center so a sign and its separate lettering move together.
   const pivot = new Group()
   target.box.getCenter(pivot.position)
-  room.worldToLocal(pivot.position)
-  room.add(pivot)
+  // Nest paper pivots under the board so they move with it in room mode.
+  const paper = target.hotspot.action === 'paper'
+  const parent = paper ? target.parts[0].parent : room
+  parent.worldToLocal(pivot.position)
+  parent.add(pivot)
   for (const part of target.parts) pivot.attach(part)
   const home = pivot.position.clone()
-  const { hoverScale = hoverConfig.scale, wallAxis } = target.hotspot
+  const motion = paper ? hoverConfig.paper : hoverConfig
+  const { hoverScale = motion.scale, wallAxis } = target.hotspot
   // Rotate parallel to the wall so the corners stay clear.
   const tiltAxis = wallAxis ?? 'z'
   const swayAxis = tiltAxis === 'x' ? 'z' : 'x'
@@ -44,13 +51,13 @@ function prepareHover(room, target, requestRender) {
   const state = { pop: 0, shake: 0, glow: 0 }
   function draw() {
     // Keep the same rhythm even if the pointer leaves and comes right back.
-    const wave = state.shake * Math.sin(2 * Math.PI * gsap.ticker.time / hoverConfig.cycle)
+    const wave = state.shake * Math.sin(2 * Math.PI * gsap.ticker.time / motion.cycle)
     pivot.scale.setScalar(1 + (hoverScale - 1) * state.pop)
-    pivot.rotation[tiltAxis] = MathUtils.degToRad(hoverConfig.angle) * wave
+    pivot.rotation[tiltAxis] = MathUtils.degToRad(motion.angle) * wave
     pivot.position.copy(home)
-    pivot.position.y += hoverConfig.lift * state.pop
-    pivot.position[swayAxis] += hoverConfig.sway * wave
-    if (wallAxis) pivot.position[wallAxis] -= hoverConfig.wallClearance * state.pop
+    pivot.position.y += motion.lift * state.pop
+    pivot.position[swayAxis] += motion.sway * wave
+    if (wallAxis) pivot.position[wallAxis] -= motion.wallClearance * state.pop
     for (const [original, clone] of clones) {
       clone.emissive?.copy(original.emissive).lerp(hoverConfig.glow, hoverConfig.glowStrength * state.glow)
     }

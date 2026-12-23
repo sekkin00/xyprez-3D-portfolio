@@ -54,9 +54,10 @@ Find objects in the loaded scene **by name, case-insensitive** (lowercase both s
 
 | Object name | Section | Action on click |
 |---|---|---|
-| `HS_monitor_right` | Project 1 | Camera zooms to monitors, opens **Project detail** overlay (Project 1) |
-| `HS_monitor_left` | Project 2 | Same, with Project 2 |
-| `HS_cork_board` | Certifications | Opens **Certifications** overlay (certifications, trainings, seminars) |
+| `HS_monitor_right` | Project 1 | Includes `HS_monitor_right_screen` showing the first project's screenshot. Glides to **Project detail** for Project 1. |
+| `HS_monitor_left` | Project 2 | Includes `HS_monitor_left_screen` showing the second project's screenshot. Glides to **Project detail** for Project 2. |
+| `HS_cork_board` | Certifications | Glides to the board and enters board mode. No dialog opens on arrival. |
+| `HS_cert_01` through `HS_cert_07` | Certification details | In board mode each paper opens the corresponding entry in list order. |
 | `HS_book` | Skills | Opens **Skills** overlay (technical + other skills) |
 | `HS_picture_frame` | About Me | Opens **About** overlay |
 | `HS_printer` | Download Resume | Downloads `public/resume.pdf` (no overlay) |
@@ -70,6 +71,7 @@ Notes:
 - Matching is **case-insensitive**, so small capitalization differences in Blender won't break anything. If a name is missing from the model, log a clear console warning and continue.
 - External links use `target="_blank"` with `rel="noopener noreferrer"`.
 - The Projects overview and the single project overlays should share one reusable **project card** component.
+- Each monitor and its screen share a hit box and hover movement. The screen uses an unlit sRGB texture so the frame can glow without tinting the image. In `src/screens.js`, adjust `flipX`, `flipY` or `rotate` (clockwise degrees in quarter turns) per screen. Images are centered and cropped to cover the face without stretching.
 
 ---
 
@@ -81,13 +83,21 @@ Notes:
 - Small "pop" animation: slight scale up (about 1.05) with a tiny upward/forward float. Return smoothly on hover out.
 
 **Click**
-1. Camera glides (GSAP) toward the clicked object (skip for external links and the resume download).
-2. Overlay fades/scales in.
-3. On close, the camera glides back to the home view.
+1. Save the current camera position and target, then glide toward the selected object with GSAP. Skip glides for external links and the resume download.
+2. Open the overlay after arrival, except when entering board mode. Ignore room input during glides. Escape can reverse a glide before arrival.
+3. Closing a room overlay restores the saved camera and orbit limits. Use instant transitions with reduced motion.
+
+**Board mode**
+- Face the cork board and lock orbit controls. Only paper hit boxes are active. Show “Click a paper to view it”, **Back** at the top left and **View all certifications (N)** at the bottom center. Reserve room for the controls when the viewport changes.
+- Click or tap a paper to open just its entry. The first seven entries in `src/content.js`, read in group order, correspond to papers 01–07. Unused papers stay visible and inactive and produce a console warning.
+- **View all certifications (N)** opens the grouped list. N counts every entry, including trainings and seminars. Entries after the seventh appear only in this list.
+- X, Escape or a backdrop click closes a detail or list and leaves the camera on the board. With no dialog open, Escape or **Back** glides back to the saved room view.
+- In development, **5** previews the full list and **H** shows the active set of boxes. **C** prints a paste-ready camera view. Exclude these and the other number shortcuts from production.
 
 **Hit boxes**
 - Raycast against invisible hit boxes generated from each hotspot's bounding box, enlarged by about 15-20% (with a minimum size). This keeps small objects (books, logos) easy to click, especially on touch.
 - Do not rely on modeling extra hit meshes in Blender.
+- Enlarge paper boxes by 8% without the room minimum. The nearest intersection wins. Paper hover uses a smaller pop, gentle wiggle and glow. Reduced motion removes the wiggle and softens the pop.
 - Compute each box from the `HS_` node **including all its children** (e.g., `Box3.setFromObject`). The sign text meshes `ABOUT(TEXT)`, `PROJECT(TEXT)`, and `CONTACT(TEXT)` must trigger their sign's action too. If they are not children of the `HS_sign_*` nodes, map them to their sign manually.
 
 **Tooltip / hint**
@@ -115,6 +125,7 @@ One reusable overlay component. Content comes from `src/content.js`.
 - **Projects overview:** list of both project cards. Each card has the title, summary, thumbnail, and repo link.
 - **Skills:** grouped list (Technical, Other) shown as tags or simple bars.
 - **Certifications:** list of items (title, issuer, date, optional image). Group as Certifications, Trainings, Seminars.
+- **Certification detail** shows a single entry's title, issuer, date, type, description and image. Reuse the same dialog, focus handling and close methods as the full list.
 - **Contact:** email, links (GitHub, LinkedIn, Discord), and a short message.
 
 ---
@@ -145,6 +156,7 @@ One reusable overlay component. Content comes from `src/content.js`.
 - Single file exporting objects for: site info, about, projects (2), skills, certifications, contact, resume path.
 - **Use clearly fake placeholders** (e.g., "Your Name", "Project One", "https://example.com"). The site owner will fill in real info later.
 - Placeholder images can be simple solid-color or generated images. Never invent personal details.
+- Project `screenshot` and credential `image` each contain `src` (relative to `public/images/`) and `alt`. The separate project `images` array supplies the gallery.
 
 ---
 
@@ -182,7 +194,7 @@ Complete in order and stop for review after each:
 ---
 
 ## 13. Acceptance Criteria
-- All 11 hotspots in section 4 work as described.
+- All 11 room hotspots and the seven board papers in section 4 work as described, subject to available entries.
 - Visitor can never view the back of the model.
 - Every overlay closes via X, `Esc`, and backdrop click, and the page behind never scrolls.
 - Hover feedback is visible on every hotspot.
@@ -197,13 +209,14 @@ Complete in order and stop for review after each:
 
 | Model | Bytes | Scene triangles | Nodes | Mesh instances |
 |---|---:|---:|---:|---:|
-| Blender export with modifiers, `source/room_full.glb` | 101,553,588 | 4,248,274 | 200 | 195 |
-| Web model, `public/models/room.optimized.glb` | 3,018,032 | 792,468 | 203 | 195 |
+| Blender export with modifiers, `source/room_full.glb` | 101,581,260 | 4,248,290 | 209 | 204 |
+| Web model, `public/models/room.optimized.glb` | 3,031,964 | 792,466 | 212 | 204 |
 
-- The web model is 97.0% smaller and draws 81.3% fewer triangles. All 200 original node names remain. Mesh quantization adds three unnamed child nodes. Neither file has animation clips.
-- Source geometry uses 100,833,468 bytes. The three embedded images use 481,542 bytes, with 238,578 bytes of headers, metadata and padding.
+- The web model is 97.0% smaller and draws 81.3% fewer triangles. All 209 original node names remain. Mesh quantization adds three unnamed child nodes. Neither file has animation clips.
+- Source geometry uses 100,852,328 bytes. The three embedded images use 481,542 bytes, with 247,390 bytes of headers, metadata and padding.
 - All three textures fit the 2048-pixel limit and keep their original dimensions in WebP. The seabed is 750 × 1125, the picture frame is 736 × 736 and the poster is 336 × 480.
-- All 11 hotspot nodes in section 4 match case-insensitively. The optimizer skips simplification for those nodes, the three water-related nodes, the window glass (`Cube.004`) and all three sign texts.
+- The optimizer checks 27 required meshes before processing and after decoding the output. It protects the 11 room hotspots, seven papers, two screens, three water-related nodes, window glass (`Cube.004`) and three sign texts from simplification. Hotspots and papers match case-insensitively. Screen names must contain `monitor_left_screen` and `monitor_right_screen` respectively.
+- The seven papers and two screens are separate nodes in this export. Both screen quads have collapsed vertical UVs in the source. The app rebuilds UVs from the four corners on cloned geometry at load time. The original export stays unchanged.
 - Water: node `water` (mesh `Plane.014`, material `WATER`): opaque, double-sided, black base, white emission, no texture. Related nodes: `water_shadow` (`WATER.001`) and `seabed_texture`.
 - `BACKGROUND` object spans about 50 x 50 units. Scene height is about 14 units.
 - Sign texts exist as separate nodes: `ABOUT(TEXT)`, `PROJECT(TEXT)`, `CONTACT(TEXT)`.

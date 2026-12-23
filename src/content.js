@@ -17,6 +17,9 @@ export const labels = {
   projects: 'Projects',
   skills: 'Skills',
   certifications: 'Certifications & training',
+  back: 'Back',
+  paperHint: 'Click a paper to view it',
+  viewAll: 'View all certifications',
   contact: 'Contact',
   close: 'Close dialog',
   repository: 'Repository',
@@ -87,6 +90,24 @@ export const certifications = [
         description: 'A sample certificate for a course in programming.',
         image: { src: 'certificate-two.svg', alt: 'Sample certificate with a coral ribbon' },
       },
+      {
+        id: 'certificate-three',
+        title: 'Sample Certificate Three',
+        issuer: 'Example School',
+        date: 'Month YYYY',
+        type: 'certification',
+        description: 'A sample certificate for an introductory course in accessibility.',
+        image: { src: 'certificate-one.svg', alt: 'Sample certificate with a sage ribbon' },
+      },
+      {
+        id: 'certificate-four',
+        title: 'Sample Certificate Four',
+        issuer: 'Example College',
+        date: 'Month YYYY',
+        type: 'certification',
+        description: 'A sample certificate for a course in 3D modeling.',
+        image: { src: 'certificate-two.svg', alt: 'Sample certificate with a coral ribbon' },
+      },
     ],
   },
   {
@@ -99,6 +120,24 @@ export const certifications = [
         date: 'Month YYYY',
         type: 'training',
         description: 'A sample workshop on building a simple web page.',
+        image: { src: 'training.svg', alt: 'Sample training record with a checklist' },
+      },
+      {
+        id: 'training-two',
+        title: 'Sample Training Two',
+        issuer: 'Example Studio',
+        date: 'Month YYYY',
+        type: 'training',
+        description: 'A sample training session on building an interactive scene.',
+        image: { src: 'training.svg', alt: 'Sample training record with a checklist' },
+      },
+      {
+        id: 'training-three',
+        title: 'Sample Training Three',
+        issuer: 'Example Lab',
+        date: 'Month YYYY',
+        type: 'training',
+        description: 'A sample workshop on testing website layouts.',
         image: { src: 'training.svg', alt: 'Sample training record with a checklist' },
       },
     ],
@@ -115,9 +154,21 @@ export const certifications = [
         description: 'A sample seminar on presenting a portfolio.',
         image: { src: 'seminar.svg', alt: 'Sample seminar record with a presentation board' },
       },
+      {
+        id: 'seminar-two',
+        title: 'Sample Seminar Two',
+        issuer: 'Example Campus',
+        date: 'Month YYYY',
+        type: 'seminar',
+        description: 'A sample seminar on choosing a color palette.',
+        image: { src: 'seminar.svg', alt: 'Sample seminar record with a presentation board' },
+      },
     ],
   },
 ]
+
+// Paper numbers follow the order of the grouped list.
+export const certificationItems = certifications.flatMap(group => group.items)
 
 export const contact = {
   message: 'Have a question about a project? Send me an email or find me online.',
