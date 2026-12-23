@@ -24,6 +24,15 @@
       <p id="hint" role="status"></p>
       <button class="round-button" type="button" aria-controls="hint"></button>
     </aside>
+    <dialog id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+      <div class="overlay-card">
+        <header>
+          <h2 id="overlay-title"></h2>
+          <button class="round-button close" type="button" autofocus></button>
+        </header>
+        <div class="overlay-body"></div>
+      </div>
+    </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

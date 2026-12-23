@@ -28,6 +28,7 @@ function setupHint() {
   })
   help.hidden = false
   showHint()
+  return hideHint
 }
 
 export async function loadRoom(canvas) {
@@ -57,7 +58,7 @@ export async function loadRoom(canvas) {
     screen.classList.add('leaving')
     await Promise.allSettled(screen.getAnimations().map(animation => animation.finished))
     screen.remove()
-    setupHint()
+    return setupHint()
   } catch (error) {
     console.error(error)
     progress.hidden = true
