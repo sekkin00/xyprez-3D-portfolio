@@ -51,7 +51,7 @@ export async function setupScreens(targets) {
     try {
       const map = await loader.loadAsync(`${import.meta.env.BASE_URL}images/${image.src}`)
       fitScreen(map, mapCorners(screen), orientation[hotspot.screen])
-      screen.material = new MeshBasicMaterial({ map, toneMapped: false })
+      screen.material = new MeshBasicMaterial({ map, toneMapped: false, fog: false })
     } catch (error) {
       console.warn('Could not display screenshot on', hotspot.name, error)
     }

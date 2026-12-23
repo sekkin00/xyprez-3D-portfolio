@@ -26,6 +26,7 @@ const fragmentShader = `
   varying vec2 surface;
   uniform float time, scale, thickness, driftSpeed, wobble, opacity;
   uniform float fogNear, fogFar;
+  uniform vec3 fogColor;
 
   // Give each grid square one stable, slightly off-center point.
   vec2 seed(vec2 cell) {
@@ -60,16 +61,34 @@ const fragmentShader = `
 
     // Soften subpixel lines when zoomed out or looking across the surface.
     float aa = max(0.01, length(fwidth(p)) * 0.55);
-    float fade = 1.0 - smoothstep(fogNear - 1.0, fogFar - 1.0, 1.0 / gl_FragCoord.w);
-    if (fade <= 0.0) discard;
+    // Reciprocal fragment W is camera depth, just like Three's linear fog.
+    float fog = smoothstep(fogNear, fogFar, 1.0 / gl_FragCoord.w);
+    if (fog >= 1.0) discard;
     float edge = edgeDistance(p);
     float line = 1.0 - smoothstep(thickness - aa, thickness + aa, edge);
     line *= min(1.0, thickness / aa);
-    gl_FragColor = vec4(1.0, 1.0, 1.0, opacity * fade * line);
+    vec3 color = mix(vec3(1.0), fogColor, fog);
+    gl_FragColor = vec4(color, opacity * (1.0 - fog) * line);
   }
 `
 
-export function setupWater(room) {
+// Three's fog changes color only. Fade alpha too so the sky shows through.
+function fadeIntoSky(layer, order) {
+  layer.renderOrder = order
+  layer.material.fog = true
+  layer.material.transparent = true
+  layer.material.depthWrite = false
+  layer.material.side = FrontSide
+  layer.material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <fog_fragment>',
+      `#include <fog_fragment>
+       gl_FragColor.a *= 1.0 - fogFactor;`,
+    )
+  }
+}
+
+export function setupWater(room, onTick) {
   const water = room.getObjectByName('water')
   const shadow = room.getObjectByName('water_shadow')
   const bed = room.getObjectByName('seabed_texture')
@@ -79,11 +98,15 @@ export function setupWater(room) {
   }
 
   // The backdrop has a raised rim that would otherwise cut through the water.
-  for (const layer of [water, shadow, bed, room.getObjectByName('BACKGROUND')]) {
+  const backdrop = room.getObjectByName('BACKGROUND')
+  for (const layer of [water, shadow, bed, backdrop]) {
     if (!layer) continue
     layer.scale.x *= extent
     layer.scale.z *= extent
   }
+  if (backdrop) fadeIntoSky(backdrop, -4)
+  fadeIntoSky(bed, -3)
+  fadeIntoSky(shadow, -2)
   bed.castShadow = false
   const sand = bed.material.map
   sand.wrapS = sand.wrapT = MirroredRepeatWrapping
@@ -92,11 +115,7 @@ export function setupWater(room) {
 
   // Let the textured seabed show through the exported opaque shadow plane.
   shadow.castShadow = false
-  shadow.renderOrder = -2
   const tint = shadow.material
-  tint.transparent = true
-  tint.depthWrite = false
-  tint.side = FrontSide
   tint.metalness = 0
   tint.color.set(0x339bb0)
   tint.opacity = 0.82
@@ -106,6 +125,8 @@ export function setupWater(room) {
   water.receiveShadow = false
   water.renderOrder = -1
   const time = { value: 0 }
+  // Share the water clock and its pause rules with the haze.
+  onTick(0)
   const { scale, thickness, driftSpeed, wobble, opacity, fps } = waterConfig
   water.material = new ShaderMaterial({
     vertexShader,
@@ -143,6 +164,7 @@ export function setupWater(room) {
     const next = Math.floor(elapsed * fps) / fps
     if (time.value === next) return false
     time.value = next
+    onTick(next)
     return true
   }
 }

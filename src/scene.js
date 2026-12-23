@@ -6,6 +6,30 @@ import { createInteraction } from './interaction.js'
 import { findHotspots } from './hotspots.js'
 import { setupScreens } from './screens.js'
 import { setupWater } from './water.js'
+import { atmosphere, createHazeCanvas } from './atmosphere.js'
+
+function addHaze(scene) {
+  const { layers, opacity, driftSpeed, driftRange } = atmosphere
+  const map = new THREE.CanvasTexture(createHazeCanvas())
+  map.colorSpace = THREE.SRGBColorSpace
+  const material = new THREE.SpriteMaterial({
+    map, opacity, transparent: true, depthWrite: false, fog: false,
+  })
+  const sprites = layers.map(([x, y, z, width, height]) => {
+    const sprite = new THREE.Sprite(material)
+    sprite.position.set(x, y, z)
+    sprite.scale.set(width, height, 1)
+    sprite.renderOrder = -5 // Behind the transparent sea and outside the hotspot group.
+    scene.add(sprite)
+    return sprite
+  })
+
+  return function driftHaze(time) {
+    sprites.forEach((sprite, i) => {
+      sprite.position.x = layers[i][0] + driftRange * Math.sin(time * driftSpeed + i)
+    })
+  }
+}
 
 function addLights(scene) {
   const sky = new THREE.HemisphereLight(0xfffafa, 0xffe7de, 2)
@@ -29,8 +53,8 @@ export async function createScene(canvas, onProgress) {
   renderer.shadowMap.type = THREE.PCFShadowMap
   const scene = new THREE.Scene()
   addLights(scene)
-  const skyColor = getComputedStyle(canvas).getPropertyValue('--sky').trim()
-  scene.fog = new THREE.Fog(skyColor)
+  scene.fog = new THREE.Fog(atmosphere.horizon)
+  const driftHaze = addHaze(scene)
 
   // Frame the 12-unit island and sign from the open corner of the room.
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 100)
@@ -44,9 +68,12 @@ export async function createScene(canvas, onProgress) {
   )
   room.traverse(object => {
     if (!object.isMesh || object.name === 'BACKGROUND') return
+    // Keep the island crisp even when a close-up moves the orbit target.
+    object.material.fog = false
     // GLTFLoader preserves the original Blender name here, including the dot.
     if (object.userData.name === 'Cube.004') {
       object.material = new THREE.MeshStandardMaterial({
+        fog: false,
         transparent: true,
         opacity: 0.15,
         depthWrite: false,
@@ -63,7 +90,7 @@ export async function createScene(canvas, onProgress) {
     }
   })
   scene.add(room)
-  const updateWater = setupWater(room)
+  const updateWater = setupWater(room, driftHaze)
   const targets = findHotspots(room)
   await setupScreens(targets)
   const controls = createControls(camera, canvas, target)
@@ -74,8 +101,9 @@ export async function createScene(canvas, onProgress) {
 
   function render() {
     // Keep the haze behind the room at every zoom level.
-    scene.fog.near = controls.getDistance() + 4.65
-    scene.fog.far = scene.fog.near + 5
+    const distance = controls.getDistance()
+    scene.fog.near = distance + atmosphere.fogStart
+    scene.fog.far = distance + atmosphere.fogEnd
     renderer.render(scene, camera)
   }
 

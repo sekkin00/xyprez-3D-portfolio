@@ -6,7 +6,7 @@
 }
 
 :root {
-  --sky: #d8edf2;
+  --sky: var(--cream);
   --cream: #fffaee;
   --sage: #94b7a0;
   --deep-sage: #365f50;
@@ -73,7 +73,7 @@ button {
   inset: 0;
   display: grid;
   place-items: center;
-  background: var(--cream);
+  background: var(--sky);
   transition: opacity 300ms ease-out;
 }
 
