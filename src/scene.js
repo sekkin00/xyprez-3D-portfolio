@@ -11,7 +11,7 @@ import { atmosphere, createHazeCanvas } from './atmosphere.js'
 import { setupLighting } from './lighting.js'
 import { site } from './content.js'
 import { displaySettings, monitorQuality, quality } from './quality.js'
-import { createPacer } from './pacing.js'
+import { createPacer, divisor } from './pacing.js'
 import { createFrameStats } from './frameStats.js'
 import { disposeUnused, resourcesOf } from './resources.js'
 
@@ -141,7 +141,7 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
   function requestRender() {
     needsRender = true
   }
-  const performanceMonitor = monitorQuality(renderer.getContext(), next => {
+  const performanceMonitor = monitorQuality(next => {
     level = next
     environment.setQuality(level)
     haze.setCount(level.haze)
@@ -156,7 +156,17 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
     requestRender()
   }
 
-  window.addEventListener('resize', resize)
+  const pacer = createPacer()
+  function recalibrate() {
+    pacer.reset()
+    performanceMonitor.reset()
+  }
+  document.addEventListener('visibilitychange', recalibrate)
+  window.addEventListener('resize', () => {
+    recalibrate()
+    resize()
+  })
+  screen.orientation?.addEventListener('change', recalibrate)
   let dragging = false
   let settling = false
   controls.addEventListener('start', () => { dragging = true })
@@ -193,6 +203,7 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
     try {
       lights.restore()
       lost = false
+      recalibrate()
       fallback()
       resize()
     } catch (error) {
@@ -215,7 +226,6 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
   // Let the driver compile the room shaders in parallel when available.
   await renderer.compileAsync(scene, camera)
 
-  const due = createPacer()
   const stats = import.meta.env.DEV ? createFrameStats(renderer, dialog) : null
   let activeUntil = 0
   renderer.setAnimationLoop(now => {
@@ -229,22 +239,27 @@ export async function createScene(canvas, modelURL, onProgress, fallback) {
     // GSAP and OrbitControls request draws throughout hover and camera movement.
     if (interacting || needsRender) activeUntil = now + 120
     const active = now < activeUntil
-    const rate = active ? display.active : display.idle
-    if (!due(now, rate)) return
+    const fastIdle = performanceMonitor.fastIdle && !display.phone
+    const target = active || fastIdle ? display.active : display.idle
+    if (!pacer.due(now, target)) return
+    const rate = pacer.hz / divisor(pacer.hz, target)
 
     if (resizeFinished && now >= resizeFinished && !active) {
       resizeFinished = 0
       lights.setShadowSize(shadowSize)
+      performanceMonitor.reset()
     }
     updateHover?.()
     const waterChanged = updateWater(now, paused)
     const drawing = interacting || needsRender || waterChanged
-    if (stats) stats(level, drawing, rate)
+    const skipMeasurement = paused || transition || !drawing
+    if (skipMeasurement) performanceMonitor.reset()
+    if (stats) stats(level, drawing, rate, pacer.hz, performanceMonitor)
     if (!drawing) return
 
     needsRender = false
-    if (paused) render()
-    else performanceMonitor.measure(now, 1000 / display.active, render)
+    if (skipMeasurement) render()
+    else performanceMonitor.measure(now, rate, pacer.hz, render)
   })
 
   return { camera, controls, startInteraction }
