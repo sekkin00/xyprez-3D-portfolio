@@ -123,12 +123,28 @@ function projectCard(project, showDetails) {
   return card
 }
 
+const certificatePreviews = {
+  'google ai essentials': 'Google_AI_Essentials',
+  'google ai professional': 'Google_AI',
+  'python essentials 1': 'PythonEssentials1Update20260728-21-xdajwn',
+  'linux essentials': 'LinuxEssentialsUpdate20261101-20-j5ncwx',
+  'ccna: switching, routing, and wireless essentials': 'CCNA Switching, Routing, and Wireless Essentials',
+  'ccna: enterprise networking, security, and automation': 'CCNA Enterprise Networking, Security, and Automation',
+}
+
+function certificateImage(item) {
+  const title = item.title.trim()
+  const file = certificatePreviews[title.toLowerCase()]
+  if (!file) return previewImage(item.image, 640, 440)
+  return previewImage({ src: `certifications/${file}.png`, alt: title }, 1584, 1224)
+}
+
 function certificationView(item) {
   const section = element('section', 'certification')
   const meta = element('div', 'credential-meta')
   meta.append(tags([item.type]), element('h3', '', item.issuer), element('span', 'date', item.date),
     element('p', '', item.description))
-  section.append(previewImage(item.image, 640, 440), meta)
+  section.append(certificateImage(item), meta)
   return section
 }
 
@@ -136,7 +152,7 @@ function credentials(items) {
   const list = element('ul', 'credentials')
   for (const item of items) {
     const row = element('li')
-    row.append(previewImage(item.image, 640, 440), element('strong', '', item.title), element('span', '', item.issuer),
+    row.append(certificateImage(item), element('strong', '', item.title), element('span', '', item.issuer),
       element('span', 'date', item.date))
     list.append(row)
   }
